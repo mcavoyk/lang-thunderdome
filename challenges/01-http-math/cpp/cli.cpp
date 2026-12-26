@@ -1,8 +1,5 @@
-#define CPPHTTPLIB_TCP_NODELAY true
-
+#include "http_runtime.hpp"
 #include "mathcore.hpp"
-#include "third_party/httplib.h"
-#include "third_party/json.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -14,8 +11,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-using json = nlohmann::json;
 
 int main(int argc, char** argv) {
     std::string url = "http://127.0.0.1:8080/compute";
@@ -42,7 +37,7 @@ int main(int argc, char** argv) {
     int port = colon == std::string::npos ? 80 : std::atoi(hostport.c_str() + colon + 1);
 
     uint64_t expected = mathcore::compute(seed, iterations);
-    std::string payload = json{{"seed", seed}, {"iterations", iterations}}.dump();
+    std::string payload = http_runtime::encode_compute_request(seed, iterations);
 
     std::atomic<size_t> next_idx{0};
     std::atomic<size_t> fail_count{0};
@@ -53,31 +48,25 @@ int main(int argc, char** argv) {
     auto t_start = std::chrono::steady_clock::now();
     for (size_t w = 0; w < concurrency; ++w) {
         threads.emplace_back([&, w]() {
-            httplib::Client cli(host, port);
-            cli.set_keep_alive(true);
-            cli.set_tcp_nodelay(true);
+            http_runtime::HttpClient cli(host, port);
 
             auto& lats = worker_lats[w];
             lats.reserve(requests / concurrency + 16);
 
+            std::string resp_body;
             while (true) {
                 size_t idx = next_idx.fetch_add(1, std::memory_order_relaxed);
                 if (idx >= requests) break;
 
                 auto t0 = std::chrono::steady_clock::now();
-                auto res = cli.Post(path, payload, "application/json");
-                if (!res || res->status != 200) {
+                int status = 0;
+                if (!cli.post_json(path, payload, status, resp_body) || status != 200) {
                     fail_count.fetch_add(1, std::memory_order_relaxed);
                     continue;
                 }
 
-                try {
-                    auto parsed = json::parse(res->body);
-                    if (!parsed.contains("result") || parsed["result"].get<uint64_t>() != expected) {
-                        fail_count.fetch_add(1, std::memory_order_relaxed);
-                        continue;
-                    }
-                } catch (...) {
+                uint64_t got = 0;
+                if (!http_runtime::decode_compute_result(resp_body, got) || got != expected) {
                     fail_count.fetch_add(1, std::memory_order_relaxed);
                     continue;
                 }
@@ -114,16 +103,8 @@ int main(int argc, char** argv) {
     double elapsed_s = static_cast<double>(elapsed_ns) / 1e9;
     double rps = elapsed_s > 0.0 ? static_cast<double>(requests) / elapsed_s : 0.0;
 
-    json summary = {
-        {"requests", requests},
-        {"concurrency", concurrency},
-        {"iterations", iterations},
-        {"elapsed_ms", elapsed_ms},
-        {"rps", rps},
-        {"p50_us", p50},
-        {"p99_us", p99},
-        {"result", expected},
-    };
-    std::printf("%s\n", summary.dump().c_str());
+    std::string out = http_runtime::encode_summary(
+        requests, concurrency, iterations, elapsed_ms, rps, p50, p99, expected);
+    std::printf("%s\n", out.c_str());
     return 0;
 }

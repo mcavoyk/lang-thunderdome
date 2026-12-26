@@ -146,20 +146,20 @@ targets = ["linux-x64", "linux-arm64"]
 
 [contenders.release]
 clean_cmd = "rm -rf bin-gpp"
-build_cmd = "mkdir -p bin-gpp && g++ -std=c++20 -O3 -pthread -Ithird_party server.cpp -o bin-gpp/math-server && strip bin-gpp/math-server && g++ -std=c++20 -O3 -pthread -Ithird_party cli.cpp -o bin-gpp/math-cli && strip bin-gpp/math-cli"
+build_cmd = "mkdir -p bin-gpp deps-gpp && ([ -f deps-gpp/http_runtime.o ] || g++ -std=c++20 -O3 -pthread -Ithird_party -c http_runtime.cpp -o deps-gpp/http_runtime.o) && { (g++ -std=c++20 -O3 -pthread server.cpp deps-gpp/http_runtime.o -o bin-gpp/math-server && strip bin-gpp/math-server) & p1=$!; (g++ -std=c++20 -O3 -pthread cli.cpp deps-gpp/http_runtime.o -o bin-gpp/math-cli && strip bin-gpp/math-cli) & p2=$!; wait $p1 && wait $p2; }"
 artifacts = { server = "bin-gpp/math-server", cli = "bin-gpp/math-cli" }
 
 [contenders.release.target_overrides.linux-arm64]
 clean_cmd = "rm -rf bin-gpp-arm64"
-build_cmd = "mkdir -p bin-gpp-arm64 && aarch64-linux-gnu-g++ -std=c++20 -O3 -pthread -Ithird_party server.cpp -o bin-gpp-arm64/math-server && aarch64-linux-gnu-strip bin-gpp-arm64/math-server && aarch64-linux-gnu-g++ -std=c++20 -O3 -pthread -Ithird_party cli.cpp -o bin-gpp-arm64/math-cli && aarch64-linux-gnu-strip bin-gpp-arm64/math-cli"
+build_cmd = "mkdir -p bin-gpp-arm64 deps-gpp-arm64 && ([ -f deps-gpp-arm64/http_runtime.o ] || aarch64-linux-gnu-g++ -std=c++20 -O3 -pthread -Ithird_party -c http_runtime.cpp -o deps-gpp-arm64/http_runtime.o) && { (aarch64-linux-gnu-g++ -std=c++20 -O3 -pthread server.cpp deps-gpp-arm64/http_runtime.o -o bin-gpp-arm64/math-server && aarch64-linux-gnu-strip bin-gpp-arm64/math-server) & p1=$!; (aarch64-linux-gnu-g++ -std=c++20 -O3 -pthread cli.cpp deps-gpp-arm64/http_runtime.o -o bin-gpp-arm64/math-cli && aarch64-linux-gnu-strip bin-gpp-arm64/math-cli) & p2=$!; wait $p1 && wait $p2; }"
 artifacts = { server = "bin-gpp-arm64/math-server", cli = "bin-gpp-arm64/math-cli" }
 
 [contenders.dev]
-warmup_cmd = "mkdir -p bin-gpp"
+warmup_cmd = "mkdir -p bin-gpp deps-gpp && ([ -f deps-gpp/http_runtime-dev.o ] || g++ -std=c++20 -O0 -pthread -Ithird_party -c http_runtime.cpp -o deps-gpp/http_runtime-dev.o)"
 edit_file = "server.cpp"
 edit_marker = "// SERVER_EDIT_MARKER"
 edit_replacement = "seed ^= 0; // SERVER_EDIT_MARKER"
-build_cmd = "g++ -std=c++20 -O0 -pthread -Ithird_party server.cpp -o bin-gpp/math-server-dev"
+build_cmd = "g++ -std=c++20 -O0 -pthread server.cpp deps-gpp/http_runtime-dev.o -o bin-gpp/math-server-dev"
 
 
 [[contenders]]
@@ -172,12 +172,12 @@ targets = ["linux-x64"]
 
 [contenders.release]
 clean_cmd = "rm -rf bin-ftlc"
-build_cmd = "mkdir -p bin-ftlc && ftlc -O3 -Ithird_party server.cpp -o bin-ftlc/math-server && ftlc -O3 -Ithird_party cli.cpp -o bin-ftlc/math-cli"
+build_cmd = "mkdir -p bin-ftlc deps-ftlc && ([ -f deps-ftlc/http_runtime.o ] || ftlc -O3 -Ithird_party -c http_runtime.cpp -o deps-ftlc/http_runtime.o) && ftlc -O3 server.cpp deps-ftlc/http_runtime.o -o bin-ftlc/math-server && ftlc -O3 cli.cpp deps-ftlc/http_runtime.o -o bin-ftlc/math-cli"
 artifacts = { server = "bin-ftlc/math-server", cli = "bin-ftlc/math-cli" }
 
 [contenders.dev]
-warmup_cmd = "mkdir -p bin-ftlc"
+warmup_cmd = "mkdir -p bin-ftlc deps-ftlc && ([ -f deps-ftlc/http_runtime-dev.o ] || ftlc -O0 -Ithird_party -c http_runtime.cpp -o deps-ftlc/http_runtime-dev.o)"
 edit_file = "server.cpp"
 edit_marker = "// SERVER_EDIT_MARKER"
 edit_replacement = "seed ^= 0; // SERVER_EDIT_MARKER"
-build_cmd = "ftlc -O0 -Ithird_party server.cpp -o bin-ftlc/math-server-dev"
+build_cmd = "ftlc -O0 server.cpp deps-ftlc/http_runtime-dev.o -o bin-ftlc/math-server-dev"
