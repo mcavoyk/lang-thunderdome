@@ -1,17 +1,18 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
-	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/valyala/fasthttp"
+	"github.com/valyala/fastjson"
 
 	"language-test-go/internal/mathcore"
 )
@@ -19,10 +20,6 @@ import (
 type computeRequest struct {
 	Seed       uint64 `json:"seed"`
 	Iterations uint64 `json:"iterations"`
-}
-
-type computeResponse struct {
-	Result uint64 `json:"result"`
 }
 
 type summary struct {
@@ -36,13 +33,29 @@ type summary struct {
 	Result      uint64  `json:"result"`
 }
 
+var (
+	methodPost      = []byte(fasthttp.MethodPost)
+	contentTypeJSON = []byte("application/json")
+	parserPool      fastjson.ParserPool
+)
+
 func main() {
-	url := flag.String("url", "http://127.0.0.1:8080/compute", "server compute endpoint")
+	rawURL := flag.String("url", "http://127.0.0.1:8080/compute", "server compute endpoint")
 	concurrency := flag.Int("concurrency", 32, "number of concurrent workers")
 	requests := flag.Int("requests", 2000, "total number of requests")
 	seed := flag.Uint64("seed", 42, "seed input")
 	iterations := flag.Uint64("iterations", 1000, "math iterations per request")
 	flag.Parse()
+
+	parsedURL, err := url.Parse(*rawURL)
+	if err != nil || parsedURL.Host == "" {
+		fmt.Fprintf(os.Stderr, "invalid url: %s\n", *rawURL)
+		os.Exit(1)
+	}
+	reqURI := parsedURL.RequestURI()
+	if reqURI == "" {
+		reqURI = "/"
+	}
 
 	expected := mathcore.Compute(*seed, *iterations)
 	payload, err := json.Marshal(computeRequest{Seed: *seed, Iterations: *iterations})
@@ -51,12 +64,15 @@ func main() {
 		os.Exit(1)
 	}
 
-	transport := &http.Transport{
-		MaxIdleConns:        *concurrency * 2,
-		MaxIdleConnsPerHost: *concurrency * 2,
-		MaxConnsPerHost:     *concurrency * 2,
+	client := &fasthttp.HostClient{
+		Addr:                          parsedURL.Host,
+		MaxConns:                      *concurrency * 2,
+		NoDefaultUserAgentHeader:      true,
+		DisableHeaderNamesNormalizing: true,
+		DisablePathNormalizing:        true,
+		ReadTimeout:                   30 * time.Second,
+		WriteTimeout:                  30 * time.Second,
 	}
-	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
 
 	latencies := make([]int64, *requests)
 	var nextIdx atomic.Int64
@@ -68,25 +84,41 @@ func main() {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
+			req := fasthttp.AcquireRequest()
+			resp := fasthttp.AcquireResponse()
+			p := parserPool.Get()
+			defer fasthttp.ReleaseRequest(req)
+			defer fasthttp.ReleaseResponse(resp)
+			defer parserPool.Put(p)
+
+			req.Header.SetMethodBytes(methodPost)
+			req.SetRequestURI(reqURI)
+			req.Header.SetHost(parsedURL.Host)
+			req.Header.SetContentTypeBytes(contentTypeJSON)
+			req.SetBodyRaw(payload)
+
 			for {
 				idx := int(nextIdx.Add(1) - 1)
 				if idx >= *requests {
 					return
 				}
 				t0 := time.Now()
-				resp, err := client.Post(*url, "application/json", bytes.NewReader(payload))
+				if err := client.Do(req, resp); err != nil || resp.StatusCode() != fasthttp.StatusOK {
+					failCount.Add(1)
+					continue
+				}
+				v, err := p.ParseBytes(resp.Body())
 				if err != nil {
 					failCount.Add(1)
 					continue
 				}
-				body, err := io.ReadAll(resp.Body)
-				_ = resp.Body.Close()
-				if err != nil || resp.StatusCode != http.StatusOK {
+				rv := v.Get("result")
+				if rv == nil {
 					failCount.Add(1)
 					continue
 				}
-				var out computeResponse
-				if err := json.Unmarshal(body, &out); err != nil || out.Result != expected {
+				got, err := rv.Uint64()
+				if err != nil || got != expected {
 					failCount.Add(1)
 					continue
 				}
