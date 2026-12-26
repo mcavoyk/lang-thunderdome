@@ -25,7 +25,7 @@ More challenges are planned and will be added under `challenges/` using the same
 
 | Challenge | Description | Contenders | Spec | Latest Results |
 | :--- | :--- | :--- | :--- | :--- |
-| `01-http-math` | HTTP/1.1 JSON math server + concurrent load-generator CLI | Go, Rust (LLVM), Rust (Forge), Blood, C++ (Fil-C), C++ (ftlc) | [`SPEC.md`](challenges/01-http-math/SPEC.md) | [`01-http-math-linux-x64.md`](results/01-http-math-linux-x64.md) |
+| `01-http-math` | HTTP/1.1 JSON math server + concurrent load-generator CLI | Go (`net/http` & `gnet`), Rust (LLVM & Forge), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/01-http-math/SPEC.md) | [`01-http-math-linux-x64.md`](results/01-http-math-linux-x64.md) |
 
 ## Quick Start
 
@@ -86,7 +86,8 @@ lang-thunderdome/
 │       ├── challenge.toml       # Challenge manifest, workload config & contender definitions
 │       ├── blood/               # Blood implementation
 │       ├── cpp/                 # C++20 implementation (Fil-C & ftlc)
-│       ├── go/                  # Go implementation
+│       ├── go/                  # Go implementation (stdlib net/http)
+│       ├── go-gnet/             # Go implementation (gnet/v2 + unix sockets)
 │       └── rust/                # Rust implementation (LLVM & Forge)
 │   # └── 02-<next-challenge>/   # Future challenges plug in here
 ├── results/                     # Machine-readable JSON snapshots + rendered Markdown tables

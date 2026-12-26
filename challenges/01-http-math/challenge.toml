@@ -43,9 +43,36 @@ expected_result = 7122793472974641328
 
 [[contenders]]
 id = "go"
-name = "Go 1.27"
+name = "Go 1.27 (net/http)"
 language = "go"
 dir = "go"
+safe = true
+targets = ["linux-x64", "linux-arm64"]
+test_cmd = "go test ./..."
+
+[contenders.release]
+clean_cmd = "rm -rf bin"
+build_cmd = "mkdir -p bin && go build -ldflags='-s -w' -o bin/math-server ./cmd/server && go build -ldflags='-s -w' -o bin/math-cli ./cmd/cli"
+artifacts = { server = "bin/math-server", cli = "bin/math-cli" }
+
+[contenders.release.target_overrides.linux-arm64]
+clean_cmd = "rm -rf bin-arm64"
+build_cmd = "mkdir -p bin-arm64 && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags='-s -w' -o bin-arm64/math-server ./cmd/server && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags='-s -w' -o bin-arm64/math-cli ./cmd/cli"
+artifacts = { server = "bin-arm64/math-server", cli = "bin-arm64/math-cli" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && go build -o bin/math-server-dev ./cmd/server"
+edit_file = "cmd/server/main.go"
+edit_marker = "// SERVER_EDIT_MARKER"
+edit_replacement = "req.Seed ^= 0 // SERVER_EDIT_MARKER"
+build_cmd = "go build -o bin/math-server-dev ./cmd/server"
+
+
+[[contenders]]
+id = "go-gnet"
+name = "Go 1.27 (gnet)"
+language = "go"
+dir = "go-gnet"
 safe = true
 targets = ["linux-x64", "linux-arm64"]
 test_cmd = "go test ./..."
