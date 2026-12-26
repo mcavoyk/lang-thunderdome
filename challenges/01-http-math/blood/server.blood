@@ -16,31 +16,32 @@ pub fn handle_compute(req: ComputeRequest) -> ComputeResponse {
     ComputeResponse { result: app.math.compute(req.seed, req.iterations) }
 }
 
-layer MathWorker: http.WorkerHandler {
+layer MathExchange: http.Exchange {
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add_with_plan(http.Method.Get, "/health", 1u32, http.BodyPlan.Discard)?
+        b.add_with_plan(http.Method.Post, "/compute", 2u32, http.BodyPlan.Buffer { max_bytes: .Some(4096u64) })?
+    }
+
     fn handle(meta: http.RequestMeta, mut req: http.Request, _body: http.CompletedBody) -> http.Outcome {
         if meta.route_id == 2u32 {
-            let text = (try std.bytes.to_str(req.body_bytes())).ok() ?? ""
-            let parsed = std.json.decode<ComputeRequest>(text) catch {
+            let parsed = std.json.decode_bytes<ComputeRequest>(req.body_bytes()) catch {
                 _ => return http.Outcome.Reply(http.Response.text(400u16, "bad json"))
             }
             let res = handle_compute(parsed)
             return http.Outcome.Reply(http.Response.json(200u16, res))
         }
-        http.Outcome.Reply(http.Response.text(404u16, "not found"))
-    }
-}
-
-layer MathExchange: http.Exchange {
-    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
-        b.add_with_plan(http.Method.Get, "/health", 1u32, http.BodyPlan.Discard)?
-        b.add_with_plan(http.Method.Post, "/compute", 2u32, http.BodyPlan.Worker { max_bytes: .Some(4096u64) })?
-    }
-
-    fn handle(meta: http.RequestMeta, mut _req: http.Request, _body: http.CompletedBody) -> http.Outcome {
         if meta.route_id == 1u32 {
             return http.Outcome.Reply(http.Response.text(200u16, "ok"))
         }
         http.Outcome.Reply(http.Response.text(404u16, "not found"))
+    }
+}
+
+fn run_shard(port: u16) needs { std.sys.Net, std.sys.Poll, std.sys.Clock } fails { std.sys.IoError, http.RouteConflict } {
+    let (srv, handle) = http.BoundServer.bind(http.ServerConfig { port, reuseport: true })?
+    defer handle.release()
+    provide { MathExchange, http.Ticker.None, http.SseHub.None, http.WorkerLane.None, http.PipeLane.None } {
+        srv.run()?
     }
 }
 
@@ -57,32 +58,22 @@ fn parse_port() -> u16 needs { std.sys.Env } {
     8080
 }
 
-pub fn main() fails { std.sys.IoError, http.RouteConflict, http.WorkerLimitExceeded } {
-    provide { std.sys.Host, std.tasks.PoolTasks, http.SseHub.None, MathWorker } {
+pub fn main() {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
         let port = parse_port()
-        let workers = 16u64
-        let cfg = http.WorkerConfig {
-            offload: http.OffloadOptions { max_in_flight: 1024u64 }
-            workers
-            max_response_bytes: 4096u64
-        }
-        let pool = http.WorkerPool.new(cfg)?
-        defer pool.release()
-
+        let shards = 16u64
+        std.sys.Stdio.eprintln("blood math-server listening on 127.0.0.1:$port (reuseport shards=$shards)")
         scope {
-            let t_pool = fork { pool.run() }
-            let _srv_ok: Option<()> = try {
-                provide { http.WorkerLane.FromPool(pool) } {
-                    let (srv, handle) = http.BoundServer.bind(http.ServerConfig { port })?
-                    defer handle.release()
-                    std.sys.Stdio.eprintln("blood math-server listening on 127.0.0.1:$port (workers=$workers)")
-                    provide { MathExchange, http.Ticker.None, http.PipeLane.None } {
-                        srv.run()?
-                    }
-                }
+            let tasks: Vec<std.tasks.Task<(), std.tasks.NoError>> = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
+            for _ in 1u64..shards {
+                tasks.push_linear(fork {
+                    let _: Option<()> = try { run_shard(port)? }
+                })
             }
-            pool.close()
-            let _ = std.tasks.Task.join<(), std.tasks.NoError>(move t_pool)
+            let _main_ok: Option<()> = try { run_shard(port)? }
+            Vec.drain_with(move tasks, { move t =>
+                let _ = std.tasks.Task.join<(), std.tasks.NoError>(move t)
+            })
         }
     }
 }

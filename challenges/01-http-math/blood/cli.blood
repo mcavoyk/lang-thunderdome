@@ -55,8 +55,7 @@ fn parse_args() -> Config needs { std.sys.Env } {
 }
 
 fn run_worker(
-    url: str,
-    body_json: str,
+    req: http.ClientRequest,
     expected: u64,
     count: u64,
 ) -> (Vec<u64>, u64) needs { std.sys.Net, std.sys.Clock, std.sys.Poll, std.sys.Random, std.sys.TlsRoots, http.HostLookup, std.tasks.Tasks } {
@@ -72,13 +71,17 @@ fn run_worker(
     provide { http.Client.Reactor(reactor_cfg) } {
         for _ in 0..count {
             let t0 = std.perf.now_ns()
-            let req = http.ClientRequest.post(url.clone()).with_json_body(body_json.clone())
             let ok = try {
-                let resp = http.Client.execute(req)?
-                if resp.status != 200 {
+                let opened = http.Client.open(req)?
+                let (status, _headers, body) = http.OpenedResponse.into_parts(move opened)
+                defer { let _ = try http.Client.close_body(move body) }
+                if status != 200 {
                     false
                 } else {
-                    let parsed = resp.json<ComputeResponse>()?
+                    let chunk = http.Client.read_body(mut body, 4096)?
+                    let parsed = std.json.decode_bytes<ComputeResponse>(chunk.data.view_of()) catch {
+                        _ => return (lats, fails + 1)
+                    }
                     parsed.result == expected
                 }
             } catch {
@@ -102,6 +105,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             seed: cfg.seed
             iterations: cfg.iterations
         })
+        let req = http.ClientRequest.post(cfg.url).with_json_body(body_json)
 
         let workers = if cfg.concurrency > 0 { cfg.concurrency } else { 1 }
         let base_count = cfg.requests / workers
@@ -115,7 +119,7 @@ pub fn main() -> u8 fails { std.sys.IoError } {
             let tasks: Vec<std.tasks.Task<(Vec<u64>, u64), std.tasks.NoError>> = Vec.new_linear<std.tasks.Task<(Vec<u64>, u64), std.tasks.NoError>>()
             for w in 0..workers {
                 let cnt = base_count + (if w < rem { 1 } else { 0 })
-                tasks.push_linear(fork { run_worker(cfg.url, body_json, expected, cnt) })
+                tasks.push_linear(fork { run_worker(req, expected, cnt) })
             }
             Vec.drain_with(move tasks, { move t =>
                 match std.tasks.Task.join<(Vec<u64>, u64), std.tasks.NoError>(move t) {
