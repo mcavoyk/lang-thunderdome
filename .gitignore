@@ -8,6 +8,7 @@ challenges/*/blood/bin-*/
 challenges/*/blood/.blood/
 challenges/*/cpp/bin-*/
 challenges/*/cpp/deps-*/
+challenges/*/cpp/third_party/
 challenges/*/*/bin/
 challenges/*/*/bin-*/
 challenges/*/*/target/

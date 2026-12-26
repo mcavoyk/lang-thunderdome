@@ -2,15 +2,11 @@
 #include "mathcore.hpp"
 
 #include <algorithm>
-#include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include <thread>
-#include <vector>
 
 int main(int argc, char** argv) {
     std::string url = "http://127.0.0.1:8080/compute";
@@ -39,72 +35,22 @@ int main(int argc, char** argv) {
     uint64_t expected = mathcore::compute(seed, iterations);
     std::string payload = http_runtime::encode_compute_request(seed, iterations);
 
-    std::atomic<size_t> next_idx{0};
-    std::atomic<size_t> fail_count{0};
-    std::vector<std::vector<uint64_t>> worker_lats(concurrency);
-    std::vector<std::thread> threads;
-    threads.reserve(concurrency);
+    auto res = http_runtime::run_load_client(
+        host, port, path, payload, concurrency, requests, expected);
 
-    auto t_start = std::chrono::steady_clock::now();
-    for (size_t w = 0; w < concurrency; ++w) {
-        threads.emplace_back([&, w]() {
-            http_runtime::HttpClient cli(host, port);
-
-            auto& lats = worker_lats[w];
-            lats.reserve(requests / concurrency + 16);
-
-            std::string resp_body;
-            while (true) {
-                size_t idx = next_idx.fetch_add(1, std::memory_order_relaxed);
-                if (idx >= requests) break;
-
-                auto t0 = std::chrono::steady_clock::now();
-                int status = 0;
-                if (!cli.post_json(path, payload, status, resp_body) || status != 200) {
-                    fail_count.fetch_add(1, std::memory_order_relaxed);
-                    continue;
-                }
-
-                uint64_t got = 0;
-                if (!http_runtime::decode_compute_result(resp_body, got) || got != expected) {
-                    fail_count.fetch_add(1, std::memory_order_relaxed);
-                    continue;
-                }
-
-                auto us = std::chrono::duration_cast<std::chrono::microseconds>(
-                              std::chrono::steady_clock::now() - t0)
-                              .count();
-                lats.push_back(static_cast<uint64_t>(us));
-            }
-        });
-    }
-
-    for (auto& t : threads) t.join();
-    auto elapsed_ns = std::chrono::duration_cast<std::chrono::nanoseconds>(
-                          std::chrono::steady_clock::now() - t_start)
-                          .count();
-
-    std::vector<uint64_t> all_lats;
-    all_lats.reserve(requests);
-    for (const auto& wl : worker_lats) {
-        all_lats.insert(all_lats.end(), wl.begin(), wl.end());
-    }
-
-    size_t fails = fail_count.load(std::memory_order_relaxed);
-    if (fails > 0 || all_lats.size() != requests) {
-        std::fprintf(stderr, "failed %zu/%zu requests (got %zu)\n", fails, requests, all_lats.size());
+    if (res.failed > 0 || res.latencies_us.size() != requests) {
+        std::fprintf(stderr, "failed %zu/%zu requests (got %zu)\n", res.failed, requests, res.latencies_us.size());
         return 1;
     }
 
-    std::sort(all_lats.begin(), all_lats.end());
-    uint64_t p50 = all_lats[all_lats.size() / 2];
-    uint64_t p99 = all_lats[(all_lats.size() * 99) / 100];
-    double elapsed_ms = static_cast<double>(elapsed_ns) / 1e6;
-    double elapsed_s = static_cast<double>(elapsed_ns) / 1e9;
+    std::sort(res.latencies_us.begin(), res.latencies_us.end());
+    uint64_t p50 = res.latencies_us[res.latencies_us.size() / 2];
+    uint64_t p99 = res.latencies_us[(res.latencies_us.size() * 99) / 100];
+    double elapsed_s = res.elapsed_ms / 1e3;
     double rps = elapsed_s > 0.0 ? static_cast<double>(requests) / elapsed_s : 0.0;
 
     std::string out = http_runtime::encode_summary(
-        requests, concurrency, iterations, elapsed_ms, rps, p50, p99, expected);
+        requests, concurrency, iterations, res.elapsed_ms, rps, p50, p99, expected);
     std::printf("%s\n", out.c_str());
     return 0;
 }
