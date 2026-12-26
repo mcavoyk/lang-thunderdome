@@ -75,12 +75,12 @@ targets = ["linux-x64", "linux-arm64"]
 test_cmd = "cargo test --workspace --target-dir target-llvm"
 
 [contenders.release]
-clean_cmd = "rm -rf target-llvm/release"
+clean_cmd = "cargo clean --release --target-dir target-llvm -p core-math -p math-server -p math-cli"
 build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --release --target-dir target-llvm"
 artifacts = { server = "target-llvm/release/math-server", cli = "target-llvm/release/math-cli" }
 
 [contenders.release.target_overrides.linux-arm64]
-clean_cmd = "rm -rf target-llvm/aarch64-unknown-linux-gnu/release"
+clean_cmd = "cargo clean --release --target aarch64-unknown-linux-gnu --target-dir target-llvm -p core-math -p math-server -p math-cli"
 build_cmd = "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc cargo build --release --target aarch64-unknown-linux-gnu --target-dir target-llvm"
 artifacts = { server = "target-llvm/aarch64-unknown-linux-gnu/release/math-server", cli = "target-llvm/aarch64-unknown-linux-gnu/release/math-cli" }
 
@@ -124,7 +124,7 @@ test_cmd = "blood test"
 
 [contenders.release]
 clean_cmd = "rm -rf bin"
-build_cmd = "mkdir -p bin && blood build app.server.main -o bin/math-server && blood build app.cli.main -o bin/math-cli"
+build_cmd = "mkdir -p bin && blood build --slot server app.server.main -o bin/math-server && blood build --slot cli app.cli.main -o bin/math-cli"
 artifacts = { server = "bin/math-server", cli = "bin/math-cli" }
 
 [contenders.dev]
