@@ -1,0 +1,199 @@
+[challenge]
+id = "02-scale-rebuild"
+name = "Multi-Module DAG Incremental Rebuild (64 Modules)"
+workload = "scale_rebuild"
+default_target = "linux-x64"
+supported_targets = ["linux-x64", "linux-arm64"]
+prepare_cmd = "python3 generator/generate.py --if-missing"
+
+[workload]
+runs = 3
+modules = 64
+rounds = 16
+seed = 42
+expected_checksum = 5226354786568996173
+
+# --- Contenders ---
+
+[[contenders]]
+id = "rust-llvm"
+name = "Rust (LLVM)"
+language = "rust"
+dir = "generated/rust"
+safe = true
+targets = ["linux-x64", "linux-arm64"]
+test_cmd = "cargo test --workspace --target-dir target-llvm"
+
+[contenders.release]
+clean_cmd = "rm -rf target-llvm/release"
+build_cmd = "cargo build --release --target-dir target-llvm --bin scale-app"
+artifacts = { app = "target-llvm/release/scale-app" }
+
+[contenders.release.target_overrides.linux-arm64]
+clean_cmd = "rm -rf target-llvm/aarch64-unknown-linux-gnu/release"
+build_cmd = "CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc cargo build --release --target aarch64-unknown-linux-gnu --target-dir target-llvm --bin scale-app"
+artifacts = { app = "target-llvm/aarch64-unknown-linux-gnu/release/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf target-llvm/debug"
+build_cmd = "cargo build --target-dir target-llvm --bin scale-app"
+check_cmd = "cargo check --workspace --target-dir target-llvm"
+leaf_test_cmd = "cargo test --target-dir target-llvm -p domain-15 mod_063"
+leaf_file = "domain-15/src/mod_063.rs"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // LEAF_EDIT_MARKER"
+mid_file = "domain-08/src/mod_032.rs"
+mid_marker = "pub const MID_REV: u64 = 1; // MID_EDIT_MARKER"
+mid_replacement = "pub const MID_REV: u64 = {nonce}; // MID_EDIT_MARKER"
+core_file = "core-types/src/lib.rs"
+core_marker = "pub const CORE_REV: u64 = 1; // CORE_EDIT_MARKER"
+core_replacement = "pub const CORE_REV: u64 = {nonce}; // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rust-forge"
+name = "Rust (Forge)"
+language = "rust"
+dir = "generated/rust"
+safe = true
+targets = ["linux-x64"]
+
+[contenders.release]
+clean_cmd = "rm -rf target-forge/release"
+build_cmd = "forge build --release --target-dir target-forge --bin scale-app"
+artifacts = { app = "target-forge/release/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf target-forge/debug"
+build_cmd = "forge build --target-dir target-forge --bin scale-app"
+leaf_file = "domain-15/src/mod_063.rs"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // LEAF_EDIT_MARKER"
+mid_file = "domain-08/src/mod_032.rs"
+mid_marker = "pub const MID_REV: u64 = 1; // MID_EDIT_MARKER"
+mid_replacement = "pub const MID_REV: u64 = {nonce}; // MID_EDIT_MARKER"
+core_file = "core-types/src/lib.rs"
+core_marker = "pub const CORE_REV: u64 = 1; // CORE_EDIT_MARKER"
+core_replacement = "pub const CORE_REV: u64 = {nonce}; // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "blood"
+name = "Blood 0.0.23"
+language = "blood"
+dir = "generated/blood"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "blood test"
+
+[contenders.release]
+clean_cmd = "rm -rf bin .blood"
+build_cmd = "mkdir -p bin && blood build --slot app app.main.main -o bin/scale-app"
+artifacts = { app = "bin/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf bin/scale-app-dev .blood"
+build_cmd = "mkdir -p bin && blood build --dev app.main.main -o bin/scale-app-dev"
+check_cmd = "blood check"
+leaf_test_cmd = "blood test -k mod_063"
+leaf_file = "mod_063.blood"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce} // LEAF_EDIT_MARKER"
+mid_file = "mod_032.blood"
+mid_marker = "pub const MID_REV: u64 = 1 // MID_EDIT_MARKER"
+mid_replacement = "pub const MID_REV: u64 = {nonce} // MID_EDIT_MARKER"
+core_file = "core.blood"
+core_marker = "pub const CORE_REV: u64 = 1 // CORE_EDIT_MARKER"
+core_replacement = "pub const CORE_REV: u64 = {nonce} // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "go"
+name = "Go 1.27"
+language = "go"
+dir = "generated/go"
+safe = true
+targets = ["linux-x64", "linux-arm64"]
+test_cmd = "go test ./..."
+
+[contenders.release]
+clean_cmd = "rm -rf bin && go clean -cache"
+build_cmd = "mkdir -p bin && go build -ldflags='-s -w' -o bin/scale-app ./cmd/app"
+artifacts = { app = "bin/scale-app" }
+
+[contenders.release.target_overrides.linux-arm64]
+clean_cmd = "rm -rf bin-arm64"
+build_cmd = "mkdir -p bin-arm64 && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags='-s -w' -o bin-arm64/scale-app ./cmd/app"
+artifacts = { app = "bin-arm64/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf bin/scale-app-dev && go clean -cache"
+build_cmd = "mkdir -p bin && go build -o bin/scale-app-dev ./cmd/app"
+leaf_test_cmd = "go test ./internal/mod063"
+leaf_file = "internal/mod063/mod.go"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "_ = ctx.Seed ^ {nonce} // LEAF_EDIT_MARKER"
+mid_file = "internal/mod032/mod.go"
+mid_marker = "const MidRev uint64 = 1 // MID_EDIT_MARKER"
+mid_replacement = "const MidRev uint64 = {nonce} // MID_EDIT_MARKER"
+core_file = "internal/core/core.go"
+core_marker = "CoreRev uint64 = 1 // CORE_EDIT_MARKER"
+core_replacement = "CoreRev uint64 = {nonce} // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "cpp-filc"
+name = "C++ (Fil-C)"
+language = "cpp"
+dir = "generated/cpp"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "make -j$(nproc) CXX=fil++ CXXFLAGS='-std=c++20 -O0 -g -fno-exceptions' OBJDIR=obj-filc-dev BINDIR=bin-filc-dev tests"
+
+[contenders.release]
+clean_cmd = "rm -rf obj-filc-rel bin-filc-rel"
+build_cmd = "make -j$(nproc) CXX=fil++ CXXFLAGS='-std=c++20 -O3 -fno-exceptions -ffunction-sections -fdata-sections' LDFLAGS='-Wl,--gc-sections' OBJDIR=obj-filc-rel BINDIR=bin-filc-rel STRIP=strip all"
+artifacts = { app = "bin-filc-rel/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf obj-filc-dev bin-filc-dev"
+build_cmd = "make -j$(nproc) CXX=fil++ CXXFLAGS='-std=c++20 -O0 -g -fno-exceptions' OBJDIR=obj-filc-dev BINDIR=bin-filc-dev all"
+leaf_test_cmd = "make -j$(nproc) CXX=fil++ CXXFLAGS='-std=c++20 -O0 -g -fno-exceptions' OBJDIR=obj-filc-dev BINDIR=bin-filc-dev tests"
+leaf_file = "src/mod_063.cpp"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "volatile uint64_t _bench_nonce = ctx.seed ^ {nonce}ULL; (void)_bench_nonce; // LEAF_EDIT_MARKER"
+mid_file = "src/mod_032.hpp"
+mid_marker = "inline constexpr uint64_t MID_REV = 1; // MID_EDIT_MARKER"
+mid_replacement = "inline constexpr uint64_t MID_REV = {nonce}ULL; // MID_EDIT_MARKER"
+core_file = "src/core.hpp"
+core_marker = "inline constexpr uint64_t CORE_REV = 1; // CORE_EDIT_MARKER"
+core_replacement = "inline constexpr uint64_t CORE_REV = {nonce}ULL; // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "cpp-ftlc"
+name = "C++ (ftlc)"
+language = "cpp"
+dir = "generated/cpp"
+safe = false
+targets = ["linux-x64"]
+test_cmd = "make -j$(nproc) CXX=ftlc CXXFLAGS='-O0 -g' OBJDIR=obj-ftlc-dev BINDIR=bin-ftlc-dev tests"
+
+[contenders.release]
+clean_cmd = "rm -rf obj-ftlc-rel bin-ftlc-rel"
+build_cmd = "make -j$(nproc) CXX=ftlc CXXFLAGS='-O3' OBJDIR=obj-ftlc-rel BINDIR=bin-ftlc-rel all"
+artifacts = { app = "bin-ftlc-rel/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf obj-ftlc-dev bin-ftlc-dev"
+build_cmd = "make -j$(nproc) CXX=ftlc CXXFLAGS='-O0 -g' OBJDIR=obj-ftlc-dev BINDIR=bin-ftlc-dev all"
+leaf_test_cmd = "make -j$(nproc) CXX=ftlc CXXFLAGS='-O0 -g' OBJDIR=obj-ftlc-dev BINDIR=bin-ftlc-dev tests"
+leaf_file = "src/mod_063.cpp"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "volatile uint64_t _bench_nonce = ctx.seed ^ {nonce}ULL; (void)_bench_nonce; // LEAF_EDIT_MARKER"
+mid_file = "src/mod_032.hpp"
+mid_marker = "inline constexpr uint64_t MID_REV = 1; // MID_EDIT_MARKER"
+mid_replacement = "inline constexpr uint64_t MID_REV = {nonce}ULL; // MID_EDIT_MARKER"
+core_file = "src/core.hpp"
+core_marker = "inline constexpr uint64_t CORE_REV = 1; // CORE_EDIT_MARKER"
+core_replacement = "inline constexpr uint64_t CORE_REV = {nonce}ULL; // CORE_EDIT_MARKER"

@@ -14,6 +14,9 @@ challenges/*/*/bin-*/
 challenges/*/*/target/
 challenges/*/*/target-*/
 
+# Generated challenge codebases (rebuilt on demand by generator)
+challenges/*/generated/
+
 # Python cache
 __pycache__/
 *.pyc

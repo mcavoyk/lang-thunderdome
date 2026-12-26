@@ -44,10 +44,11 @@ def build_env() -> dict[str, str]:
         str(home / ".cargo" / "bin"),
         str(home / ".forge" / "bin"),
         str(home / ".ftlc" / "bin"),
+        str(home / ".filc" / "bin"),
     ]
     current = env.get("PATH", "")
     env["PATH"] = ":".join(extra_paths + ([current] if current else []))
-    env.setdefault("BLOOD_CC", "clang")
+    env.setdefault("BLOOD_CC", "/usr/bin/clang")
     return env
 
 
@@ -180,11 +181,30 @@ def cmd_list(_args: argparse.Namespace) -> int:
     return 0
 
 
+def maybe_prepare_challenge(cdir: Path, cfg: dict[str, Any], env: dict[str, str]) -> None:
+    prep = cfg.get("challenge", {}).get("prepare_cmd")
+    if prep:
+        run_shell(prep, cdir, env)
+
+
+def apply_cpu_limit(cpus: int | None) -> int:
+    available = sorted(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else list(range(os.cpu_count() or 1))
+    if cpus is not None:
+        if cpus < 1 or cpus > len(available):
+            raise SystemExit(f"--cpus must be between 1 and {len(available)} (got {cpus})")
+        if hasattr(os, "sched_setaffinity"):
+            os.sched_setaffinity(0, set(available[:cpus]))
+            return cpus
+    return len(available)
+
+
 def cmd_build(args: argparse.Namespace) -> int:
+    apply_cpu_limit(args.cpus)
     cdir, cfg = load_challenge(args.challenge)
     target = args.target or detect_host_target()
     contenders = filter_contenders(cfg, args.only, target)
     env = build_env()
+    maybe_prepare_challenge(cdir, cfg, env)
 
     for c in contenders:
         rel = resolve_release_cfg(c, target)
@@ -205,9 +225,11 @@ def cmd_build(args: argparse.Namespace) -> int:
 
 
 def cmd_test(args: argparse.Namespace) -> int:
+    apply_cpu_limit(args.cpus)
     cdir, cfg = load_challenge(args.challenge)
     contenders = filter_contenders(cfg, args.only)
     env = build_env()
+    maybe_prepare_challenge(cdir, cfg, env)
 
     ran = 0
     for c in contenders:
@@ -224,6 +246,7 @@ def cmd_test(args: argparse.Namespace) -> int:
 
 
 def cmd_bench(args: argparse.Namespace) -> int:
+    active_cpus = apply_cpu_limit(args.cpus)
     cdir, cfg = load_challenge(args.challenge)
     ch = cfg["challenge"]
     host_target = detect_host_target()
@@ -232,6 +255,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
     runs = args.runs if args.runs is not None else int(cfg.get("workload", {}).get("runs", 3))
     contenders = filter_contenders(cfg, args.only, target)
     env = build_env()
+    maybe_prepare_challenge(cdir, cfg, env)
 
     if not contenders:
         raise SystemExit(f"No contenders matched for challenge '{ch['id']}' on target '{target}'.")
@@ -361,7 +385,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
             "target": host_target,
             "system": platform.system(),
             "machine": platform.machine(),
-            "cpus": os.cpu_count() or 1,
+            "cpus": active_cpus,
         },
         "contenders": [contender_records[c["id"]] for c in contenders],
     }
@@ -412,11 +436,13 @@ def main() -> int:
     p_build.add_argument("--target", help="Target architecture (e.g. linux-x64, linux-arm64, wasm32)")
     p_build.add_argument("--only", help="Comma-separated contender IDs to build")
     p_build.add_argument("--clean", action="store_true", help="Clean release outputs before building")
+    p_build.add_argument("--cpus", type=int, help="Pin process + children to N CPU cores via sched_setaffinity")
     p_build.set_defaults(func=cmd_build)
 
     p_test = sub.add_parser("test", help="Run unit tests for a challenge")
     p_test.add_argument("challenge", nargs="?", default="01-http-math")
     p_test.add_argument("--only", help="Comma-separated contender IDs to test")
+    p_test.add_argument("--cpus", type=int, help="Pin process + children to N CPU cores via sched_setaffinity")
     p_test.set_defaults(func=cmd_test)
 
     p_bench = sub.add_parser("bench", help="Run full benchmark suite for a challenge")
@@ -424,6 +450,7 @@ def main() -> int:
     p_bench.add_argument("--target", help="Target architecture (default: host)")
     p_bench.add_argument("--only", help="Comma-separated contender IDs to benchmark")
     p_bench.add_argument("--runs", type=int, help="Override median run count (default from challenge.toml)")
+    p_bench.add_argument("--cpus", type=int, help="Pin process + children to N CPU cores via sched_setaffinity")
     p_bench.add_argument("--no-clean", action="store_true", help="Skip clean release rebuild timing")
     p_bench.add_argument("--skip-dev", action="store_true", help="Skip 1-line dev incremental timing")
     p_bench.add_argument("--skip-runtime", action="store_true", help="Skip runtime benchmarks")
