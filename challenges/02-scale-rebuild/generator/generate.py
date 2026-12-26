@@ -18,8 +18,8 @@ MUL1 = 0xBF58_476D_1CE4_E5B9
 MUL2 = 0x94D0_49BB_1331_11EB
 MASK64 = 0xFFFF_FFFF_FFFF_FFFF
 
-DEFAULT_MODULES = 64
-DEFAULT_FUNCS = 10
+DEFAULT_MODULES = 256
+DEFAULT_FUNCS = 12
 DEFAULT_CRATES = 16
 DEFAULT_SEED = 42
 DEFAULT_ROUNDS = 16
@@ -307,6 +307,7 @@ pub struct Summary {
 
 #[inline(never)]
 pub fn mix64(x: u64) -> u64 {
+    // CORE_BODY_EDIT_MARKER
     let mut z = x;
     z = (z ^ (z >> 30)).wrapping_mul(MUL1);
     z = (z ^ (z >> 27)).wrapping_mul(MUL2);
@@ -558,6 +559,10 @@ workspace = true
             lines.extend([
                 "#[inline(never)]",
                 "pub fn score_local(ctx: Context) -> Record {",
+            ])
+            if k == mid_mod:
+                lines.append("    // MID_BODY_EDIT_MARKER")
+            lines.extend([
                 f"    let action = action_from_u64(ctx.seed.wrapping_add(ctx.epoch).wrapping_add({k}));",
                 f"    let base = mix64(ctx.seed ^ ({k}u64.wrapping_mul(GAMMA)));",
                 f"    let delta = kind_weight(ctx.kind).wrapping_add(ctx.flags & 0xff).wrapping_add({k});",
@@ -571,10 +576,6 @@ workspace = true
             ])
             for j in range(num_funcs):
                 lines.append(f"    s = step_{j:02d}(s, inp);")
-            if k == mid_mod:
-                lines.append("#[allow(dead_code)]")
-                lines.append("pub const MID_REV: u64 = 1; // MID_EDIT_MARKER")
-                lines.append("")
             lines.extend([
                 "    let checksum = mix64(s.a ^ mix64(s.b.wrapping_add(s.c).wrapping_add(s.steps)));",
                 f"    Record {{ id: {k}, weight: s.a & 0xffff, tag: s.b & 0xffff, checksum }}",
@@ -686,6 +687,33 @@ workspace = true
         "    (seed, rounds)",
         "}",
         "",
+    ]
+    chunk_size = 16
+    num_chunks = (num_modules + chunk_size - 1) // chunk_size
+    for ci in range(num_chunks):
+        start = ci * chunk_size
+        end = min(start + chunk_size, num_modules)
+        main_lines.append("#[inline(never)]")
+        main_lines.append(f"fn run_chunk_{ci:02d}(mut summary: Summary, seed: u64, r: u64) -> Summary {{")
+        for k in range(start, end):
+            cid = crate_of[k]
+            main_lines.extend([
+                "    {",
+                "        let ctx = Context {",
+                f"            seed: mix64(seed.wrapping_add(r.wrapping_mul(1009)).wrapping_add({k * 37})),",
+                "            epoch: r,",
+                f"            kind: kind_from_u64(r.wrapping_add({k})),",
+                f"            flags: (r << 8) | ({k} & 0xff),",
+                "        };",
+                f"        let out = domain_{cid:02d}::mod_{k:03d}::evaluate(ctx);",
+                "        summary = fold_summary(summary, out.record, out.score);",
+                "    }",
+            ])
+        main_lines.append("    summary")
+        main_lines.append("}")
+        main_lines.append("")
+
+    main_lines.extend([
         "fn main() {",
         "    let (seed, rounds) = parse_args();",
         "    let mut summary = Summary {",
@@ -695,21 +723,9 @@ workspace = true
         "        min_val: u64::MAX,",
         "    };",
         "    for r in 0..rounds {",
-    ]
-    for k in range(num_modules):
-        cid = crate_of[k]
-        main_lines.extend([
-            "        {",
-            f"            let ctx = Context {{",
-            f"                seed: mix64(seed.wrapping_add(r.wrapping_mul(1009)).wrapping_add({k * 37})),",
-            "                epoch: r,",
-            f"                kind: kind_from_u64(r.wrapping_add({k})),",
-            f"                flags: (r << 8) | ({k} & 0xff),",
-            "            };",
-            f"            let out = domain_{cid:02d}::mod_{k:03d}::evaluate(ctx);",
-            "            summary = fold_summary(summary, out.record, out.score);",
-            "        }",
-        ])
+    ])
+    for ci in range(num_chunks):
+        main_lines.append(f"        summary = run_chunk_{ci:02d}(summary, seed, r);")
     main_lines.extend([
         "    }",
         "    let final_checksum = mix64(summary.acc ^ summary.count ^ summary.max_val ^ summary.min_val);",
@@ -791,6 +807,7 @@ pub struct Summary {
 
 @overflow(wrap)
 pub fn mix64(x: u64) -> u64 {
+    // CORE_BODY_EDIT_MARKER
     let z: u64 = x
     z = (z ^ (z >> 30)) * MUL1
     z = (z ^ (z >> 27)) * MUL2
@@ -1015,6 +1032,10 @@ pub fn run_pipeline<A: Stage, B: Stage, C: Stage>(
         lines.extend([
             "@overflow(wrap)",
             "pub fn score_local(ctx: app.core.Context) -> app.core.Record {",
+        ])
+        if k == mid_mod:
+            lines.append("    // MID_BODY_EDIT_MARKER")
+        lines.extend([
             f"    let action = action_from_u64(ctx.seed + ctx.epoch + {k})",
             f"    let base = app.core.mix64(ctx.seed ^ ({k}u64 * app.core.GAMMA))",
             f"    let delta = app.core.kind_weight(ctx.kind) + (ctx.flags & 0xff) + {k}",
@@ -1034,9 +1055,6 @@ pub fn run_pipeline<A: Stage, B: Stage, C: Stage>(
             "}",
             "",
         ])
-        if k == mid_mod:
-            lines.append("pub const MID_REV: u64 = 1 // MID_EDIT_MARKER")
-            lines.append("")
         lines.extend([
             "@overflow(wrap)",
             f"pub fn evaluate(ctx: app.core.Context) -> Mod{k:03d}Output {{",
@@ -1111,6 +1129,34 @@ pub fn run_pipeline<A: Stage, B: Stage, C: Stage>(
         f"    {DEFAULT_ROUNDS}",
         "}",
         "",
+    ]
+    chunk_size = 16
+    num_chunks = (num_modules + chunk_size - 1) // chunk_size
+    for ci in range(num_chunks):
+        start = ci * chunk_size
+        end = min(start + chunk_size, num_modules)
+        main_lines.extend([
+            "@overflow(wrap)",
+            f"fn run_chunk_{ci:02d}(summary_in: app.core.Summary, seed: u64, r: u64) -> app.core.Summary {{",
+            "    let summary = summary_in",
+        ])
+        for k in range(start, end):
+            main_lines.extend([
+                f"    let ctx_{k} = app.core.Context {{",
+                f"        seed: app.core.mix64(seed + (r * 1009) + {k * 37})",
+                "        epoch: r",
+                f"        kind: app.core.kind_from_u64(r + {k})",
+                f"        flags: (r << 8) | ({k} & 0xff)",
+                "    }",
+                f"    let out_{k} = app.mod_{k:03d}.evaluate(ctx_{k})",
+                f"    summary = app.core.fold_summary(summary, out_{k}.record, out_{k}.score)",
+            ])
+        main_lines.extend([
+            "    summary",
+            "}",
+            "",
+        ])
+    main_lines.extend([
         "@overflow(wrap)",
         "fn run_all(seed: u64, rounds: u64) -> u64 {",
         "    let summary = app.core.Summary {",
@@ -1120,18 +1166,9 @@ pub fn run_pipeline<A: Stage, B: Stage, C: Stage>(
         "        min_val: std.u64.MAX",
         "    }",
         "    for r in 0u64..rounds {",
-    ]
-    for k in range(num_modules):
-        main_lines.extend([
-            f"        let ctx_{k} = app.core.Context {{",
-            f"            seed: app.core.mix64(seed + (r * 1009) + {k * 37})",
-            "            epoch: r",
-            f"            kind: app.core.kind_from_u64(r + {k})",
-            f"            flags: (r << 8) | ({k} & 0xff)",
-            "        }",
-            f"        let out_{k} = app.mod_{k:03d}.evaluate(ctx_{k})",
-            f"        summary = app.core.fold_summary(summary, out_{k}.record, out_{k}.score)",
-        ])
+    ])
+    for ci in range(num_chunks):
+        main_lines.append(f"        summary = run_chunk_{ci:02d}(summary, seed, r)")
     main_lines.extend([
         "    }",
         "    app.core.mix64(summary.acc ^ summary.count ^ summary.max_val ^ summary.min_val)",
@@ -1215,6 +1252,7 @@ type Summary struct {
 
 //go:noinline
 func Mix64(x uint64) uint64 {
+	// CORE_BODY_EDIT_MARKER
 	z := x
 	z = (z ^ (z >> 30)) * Mul1
 	z = (z ^ (z >> 27)) * Mul2
@@ -1438,6 +1476,10 @@ func RunPipeline[A Stage, B Stage, C Stage](p Pipeline[A, B, C], ctx Context, in
         lines.extend([
             "//go:noinline",
             "func ScoreLocal(ctx core.Context) core.Record {",
+        ])
+        if k == mid_mod:
+            lines.append("\t// MID_BODY_EDIT_MARKER")
+        lines.extend([
             f"\taction := actionFromU64(ctx.Seed + ctx.Epoch + {k})",
             f"\tbase := core.Mix64(ctx.Seed ^ 0x{u64(k * GAMMA):016x})",
             f"\tdelta := core.KindWeight(ctx.Kind) + (ctx.Flags & 0xff) + {k}",
@@ -1457,9 +1499,6 @@ func RunPipeline[A Stage, B Stage, C Stage](p Pipeline[A, B, C], ctx Context, in
             "}",
             "",
         ])
-        if k == mid_mod:
-            lines.append("const MidRev uint64 = 1 // MID_EDIT_MARKER")
-            lines.append("")
         lines.extend([
             "//go:noinline",
             "func Evaluate(ctx core.Context) Output {",
@@ -1534,6 +1573,32 @@ func TestMod{k:03d}Deterministic(t *testing.T) {{
         "\t" + "\n\t".join(main_imports),
         ")",
         "",
+    ]
+    chunk_size = 16
+    num_chunks = (num_modules + chunk_size - 1) // chunk_size
+    for ci in range(num_chunks):
+        start = ci * chunk_size
+        end = min(start + chunk_size, num_modules)
+        main_lines.extend([
+            "//go:noinline",
+            f"func runChunk{ci:02d}(summary core.Summary, seed uint64, r uint64) core.Summary {{",
+        ])
+        for k in range(start, end):
+            main_lines.extend([
+                f"\tout{k} := mod{k:03d}.Evaluate(core.Context{{",
+                f"\t\tSeed:  core.Mix64(seed + r*1009 + {k * 37}),",
+                "\t\tEpoch: r,",
+                f"\t\tKind:  core.KindFromU64(r + {k}),",
+                f"\t\tFlags: (r << 8) | ({k} & 0xff),",
+                "\t})",
+                f"\tsummary = core.FoldSummary(summary, out{k}.Record, out{k}.Score)",
+            ])
+        main_lines.extend([
+            "\treturn summary",
+            "}",
+            "",
+        ])
+    main_lines.extend([
         "func main() {",
         f'\tseed := flag.Uint64("seed", {DEFAULT_SEED}, "seed")',
         f'\trounds := flag.Uint64("rounds", {DEFAULT_ROUNDS}, "rounds")',
@@ -1546,17 +1611,9 @@ func TestMod{k:03d}Deterministic(t *testing.T) {{
         "\t\tMinVal: math.MaxUint64,",
         "\t}",
         "\tfor r := uint64(0); r < *rounds; r++ {",
-    ]
-    for k in range(num_modules):
-        main_lines.extend([
-            f"\t\tout{k} := mod{k:03d}.Evaluate(core.Context{{",
-            f"\t\t\tSeed:  core.Mix64(*seed + r*1009 + {k * 37}),",
-            "\t\t\tEpoch: r,",
-            f"\t\t\tKind:  core.KindFromU64(r + {k}),",
-            f"\t\t\tFlags: (r << 8) | ({k} & 0xff),",
-            "\t\t})",
-            f"\t\tsummary = core.FoldSummary(summary, out{k}.Record, out{k}.Score)",
-        ])
+    ])
+    for ci in range(num_chunks):
+        main_lines.append(f"\t\tsummary = runChunk{ci:02d}(summary, *seed, r)")
     main_lines.extend([
         "\t}",
         "\tfinalChecksum := core.Mix64(summary.Acc ^ summary.Count ^ summary.MaxVal ^ summary.MinVal)",
@@ -1668,6 +1725,7 @@ namespace core {
 
 __attribute__((noinline))
 uint64_t mix64(uint64_t x) {
+    // CORE_BODY_EDIT_MARKER
     uint64_t z = x;
     z = (z ^ (z >> 30)) * MUL1;
     z = (z ^ (z >> 27)) * MUL2;
@@ -1725,14 +1783,13 @@ Summary fold_summary(Summary s, Record r, uint64_t score) {
     make_dep_rules: list[str] = []
     for k in range(num_modules):
         deps = mod_deps(k)
-        mid_line = "\ninline constexpr uint64_t MID_REV = 1; // MID_EDIT_MARKER\n" if k == mid_mod else ""
         (src_dir / f"mod_{k:03d}.hpp").write_text(
             f"""#pragma once
 
 #include "core.hpp"
 
 namespace mod_{k:03d} {{
-{mid_line}
+
 enum class Action : uint8_t {{
     Alpha = 0,
     Beta = 1,
@@ -1850,6 +1907,10 @@ Output evaluate(core::Context ctx);
         cpp_lines.extend([
             "__attribute__((noinline))",
             "core::Record score_local(core::Context ctx) {",
+        ])
+        if k == mid_mod:
+            cpp_lines.append("    // MID_BODY_EDIT_MARKER")
+        cpp_lines.extend([
             f"    Action action = action_from_u64(ctx.seed + ctx.epoch + {k}ULL);",
             f"    uint64_t base = core::mix64(ctx.seed ^ 0x{u64(k * GAMMA):016x}ULL);",
             f"    uint64_t delta = core::kind_weight(ctx.kind) + (ctx.flags & 0xffULL) + {k}ULL;",
@@ -1905,12 +1966,36 @@ Output evaluate(core::Context ctx);
         hdr_deps = " ".join(["src/core.hpp", f"src/mod_{k:03d}.hpp"] + [f"src/mod_{d:03d}.hpp" for d in deps])
         make_dep_rules.append(f"$(OBJDIR)/mod_{k:03d}.o: src/mod_{k:03d}.cpp {hdr_deps}")
 
-    # 3. src/main.cpp
+    # 3. src/main.cpp (chunked into helper functions so Fil-C's per-function pass stays linear)
     main_incs = ["#include <cstdint>", "#include <cstdio>", "#include <cstdlib>", "#include <cstring>", '#include "core.hpp"'] + [
         f'#include "mod_{k:03d}.hpp"' for k in range(num_modules)
     ]
-    main_lines = main_incs + [
-        "",
+    chunk_size = 16
+    num_chunks = (num_modules + chunk_size - 1) // chunk_size
+    main_lines = main_incs + [""]
+    for ci in range(num_chunks):
+        start = ci * chunk_size
+        end = min(start + chunk_size, num_modules)
+        main_lines.append("__attribute__((noinline))")
+        main_lines.append(f"static core::Summary run_chunk_{ci:02d}(core::Summary summary, uint64_t seed, uint64_t r) {{")
+        for k in range(start, end):
+            main_lines.extend([
+                "    {",
+                "        core::Context ctx{",
+                f"            core::mix64(seed + r * 1009ULL + {k * 37}ULL),",
+                "            r,",
+                f"            core::kind_from_u64(r + {k}ULL),",
+                f"            (r << 8) | ({k}ULL & 0xffULL),",
+                "        };",
+                f"        auto out = mod_{k:03d}::evaluate(ctx);",
+                "        summary = core::fold_summary(summary, out.record, out.score);",
+                "    }",
+            ])
+        main_lines.append("    return summary;")
+        main_lines.append("}")
+        main_lines.append("")
+
+    main_lines.extend([
         "int main(int argc, char** argv) {",
         f"    uint64_t seed = {DEFAULT_SEED}ULL;",
         f"    uint64_t rounds = {DEFAULT_ROUNDS}ULL;",
@@ -1923,20 +2008,9 @@ Output evaluate(core::Context ctx);
         "    }",
         "    core::Summary summary{core::mix64(seed ^ core::GAMMA), 0, 0, ~0ULL};",
         "    for (uint64_t r = 0; r < rounds; ++r) {",
-    ]
-    for k in range(num_modules):
-        main_lines.extend([
-            f"        {{",
-            f"            core::Context ctx{{",
-            f"                core::mix64(seed + r * 1009ULL + {k * 37}ULL),",
-            "                r,",
-            f"                core::kind_from_u64(r + {k}ULL),",
-            f"                (r << 8) | ({k}ULL & 0xffULL),",
-            "            };",
-            f"            auto out = mod_{k:03d}::evaluate(ctx);",
-            "            summary = core::fold_summary(summary, out.record, out.score);",
-            "        }",
-        ])
+    ])
+    for ci in range(num_chunks):
+        main_lines.append(f"        summary = run_chunk_{ci:02d}(summary, seed, r);")
     main_lines.extend([
         "    }",
         "    uint64_t final_checksum = core::mix64(summary.acc ^ summary.count ^ summary.max_val ^ summary.min_val);",
@@ -1948,26 +2022,35 @@ Output evaluate(core::Context ctx);
     ])
     (src_dir / "main.cpp").write_text("\n".join(main_lines) + "\n", encoding="utf-8")
 
-    # 4. src/tests.cpp
+    # 4. src/tests.cpp (chunked into helper functions)
     test_incs = ["#include <cstdint>", "#include <cstdio>", '#include "core.hpp"'] + [
         f'#include "mod_{k:03d}.hpp"' for k in range(num_modules)
     ]
-    test_lines = test_incs + [
-        "",
-        "int main() {",
-    ]
-    for k in range(num_modules):
-        test_lines.extend([
-            f"    {{",
-            f"        core::Context ctx{{42ULL + {k}ULL, 1ULL, core::EventKind::Create, {k}ULL}};",
-            f"        auto a = mod_{k:03d}::evaluate(ctx);",
-            f"        auto b = mod_{k:03d}::evaluate(ctx);",
-            "        if (a.record.checksum != b.record.checksum || a.score != b.score || a.record.checksum == 0ULL) {",
-            f'            std::fprintf(stderr, "mod_{k:03d} test failed\\n");',
-            "            return 1;",
-            "        }",
-            "    }",
-        ])
+    test_lines = test_incs + [""]
+    for ci in range(num_chunks):
+        start = ci * chunk_size
+        end = min(start + chunk_size, num_modules)
+        test_lines.append("__attribute__((noinline))")
+        test_lines.append(f"static int test_chunk_{ci:02d}() {{")
+        for k in range(start, end):
+            test_lines.extend([
+                "    {",
+                f"        core::Context ctx{{42ULL + {k}ULL, 1ULL, core::EventKind::Create, {k}ULL}};",
+                f"        auto a = mod_{k:03d}::evaluate(ctx);",
+                f"        auto b = mod_{k:03d}::evaluate(ctx);",
+                "        if (a.record.checksum != b.record.checksum || a.score != b.score || a.record.checksum == 0ULL) {",
+                f'            std::fprintf(stderr, "mod_{k:03d} test failed\\n");',
+                "            return 1;",
+                "        }",
+                "    }",
+            ])
+        test_lines.append("    return 0;")
+        test_lines.append("}")
+        test_lines.append("")
+
+    test_lines.append("int main() {")
+    for ci in range(num_chunks):
+        test_lines.append(f"    if (test_chunk_{ci:02d}() != 0) return 1;")
     test_lines.extend([
         f'    std::printf("ok: {num_modules} tests passed\\n");',
         "    return 0;",

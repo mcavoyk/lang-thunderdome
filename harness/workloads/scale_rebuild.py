@@ -158,7 +158,7 @@ def run_workload(
             warmup_cmd=build_cmd,
         )
 
-        # 4. Mid-DAG interface edit (~half of graph depends on it)
+        # 4. Mid-DAG body edit (implementation change in shared mid-graph module)
         mid_med, mid_samples = _time_unique_edit_ms(
             work_dir,
             work_dir / scale_cfg["mid_file"],
@@ -170,7 +170,22 @@ def run_workload(
             warmup_cmd=build_cmd,
         )
 
-        # 5. Core interface edit (all N modules depend on it)
+        # 5. Core body edit (implementation change in shared root module)
+        core_body_med: int | None = None
+        core_body_samples: list[int] = []
+        if scale_cfg.get("core_body_file"):
+            core_body_med, core_body_samples = _time_unique_edit_ms(
+                work_dir,
+                work_dir / scale_cfg["core_body_file"],
+                scale_cfg["core_body_marker"],
+                scale_cfg["core_body_replacement"],
+                build_cmd,
+                env,
+                runs,
+                warmup_cmd=build_cmd,
+            )
+
+        # 6. Core API/const edit (interface change in shared root module)
         core_med, core_samples = _time_unique_edit_ms(
             work_dir,
             work_dir / scale_cfg["core_file"],
@@ -219,6 +234,8 @@ def run_workload(
             "leaf_runs_ms": leaf_samples,
             "mid_ms": mid_med,
             "mid_runs_ms": mid_samples,
+            "core_body_ms": core_body_med,
+            "core_body_runs_ms": core_body_samples,
             "core_ms": core_med,
             "core_runs_ms": core_samples,
             "leaf_test_ms": test_loop_med,
@@ -227,11 +244,12 @@ def run_workload(
         }
 
         clean_str = f"{clean_dev_s:.2f} s" if clean_dev_s is not None else "—"
+        body_str = f"  core_body={core_body_med:>5,} ms" if core_body_med is not None else ""
         test_str = f"{test_loop_med:,} ms" if test_loop_med is not None else "—"
         chk_str = f" (core check: {core_check_med:,} ms)" if core_check_med is not None else ""
         print(
             f"  {c['name']:<16} clean_dev={clean_str:<8} "
-            f"leaf={leaf_med:>5,} ms  mid={mid_med:>5,} ms  core={core_med:>5,} ms  "
+            f"leaf={leaf_med:>5,} ms  mid={mid_med:>5,} ms{body_str}  core_api={core_med:>5,} ms  "
             f"leaf_test={test_str}{chk_str}"
         )
 
@@ -241,13 +259,18 @@ def run_workload(
 def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[str], list[list[str]]]:
     """Return (headers, alignments, rows) for the Markdown summary table."""
     has_runtime = any(c.get("runtime") for c in snapshot["contenders"])
+    has_core_body = any((c.get("runtime") or {}).get("core_body_ms") is not None for c in snapshot["contenders"])
 
     headers = ["Target", "Safe", "Binary (rel)", "Clean Rel"]
     aligns = [":---", ":---:", "---:", "---:"]
 
     if has_runtime:
-        headers.extend(["Clean Dev", "Leaf Edit", "Mid-DAG Edit", "Core Edit", "Leaf Test Loop"])
-        aligns.extend(["---:", "---:", "---:", "---:", "---:"])
+        if has_core_body:
+            headers.extend(["Clean Dev", "Leaf Edit", "Mid Body", "Core Body", "Core API", "Leaf Test"])
+            aligns.extend(["---:", "---:", "---:", "---:", "---:", "---:"])
+        else:
+            headers.extend(["Clean Dev", "Leaf Edit", "Mid-DAG Edit", "Core Edit", "Leaf Test Loop"])
+            aligns.extend(["---:", "---:", "---:", "---:", "---:"])
     else:
         headers.append("Dev 1-line inc")
         aligns.append("---:")
@@ -271,7 +294,11 @@ def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[s
             if rt.get("core_check_ms") is not None:
                 core_s += f" *(check: {rt['core_check_ms']:,} ms)*"
             test_s = f"{rt['leaf_test_ms']:,} ms" if rt.get("leaf_test_ms") is not None else "—"
-            row.extend([clean_dev, leaf_s, mid_s, core_s, test_s])
+            if has_core_body:
+                core_body_s = f"{rt['core_body_ms']:,} ms" if rt.get("core_body_ms") is not None else "—"
+                row.extend([clean_dev, leaf_s, mid_s, core_body_s, core_s, test_s])
+            else:
+                row.extend([clean_dev, leaf_s, mid_s, core_s, test_s])
         else:
             dev = c.get("dev") or {}
             dev_s = f"{dev['incremental_ms']:,} ms" if dev.get("incremental_ms") is not None else "—"
