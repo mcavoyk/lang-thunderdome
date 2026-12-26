@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp_utc": "2026-12-26T02:19:51Z",
+  "timestamp_utc": "2026-12-26T02:38:12Z",
   "challenge": {
     "id": "01-http-math",
     "name": "HTTP/1.1 JSON Math Server & Load-Generator CLI",
@@ -59,7 +59,7 @@
       "name": "Go 1.27",
       "language": "go",
       "safe": true,
-      "clean_build_s": 0.59,
+      "clean_build_s": 0.58,
       "artifacts": {
         "server": {
           "path": "challenges/01-http-math/go/bin/math-server",
@@ -73,99 +73,99 @@
         }
       },
       "dev": {
-        "incremental_ms": 347,
+        "incremental_ms": 365,
         "check_ms": null
       },
       "runtime": {
-        "peak_rss_mb": 18.17,
+        "peak_rss_mb": 18.69,
         "regimes": {
           "concurrency": {
-            "rps": 35283.78,
-            "p50_us": 694,
-            "p99_us": 3329,
-            "elapsed_ms": 113.37,
+            "rps": 33901.6,
+            "p50_us": 721,
+            "p99_us": 3542,
+            "elapsed_ms": 117.99,
             "result": 7122793472974641328,
             "runs": [
               {
-                "rps": 36573.75,
-                "p50_us": 687,
-                "p99_us": 3138,
-                "elapsed_ms": 109.37,
+                "rps": 34454.59,
+                "p50_us": 721,
+                "p99_us": 3147,
+                "elapsed_ms": 116.09,
                 "result": 7122793472974641328
               },
               {
-                "rps": 35283.78,
-                "p50_us": 694,
-                "p99_us": 3329,
-                "elapsed_ms": 113.37,
+                "rps": 33115.26,
+                "p50_us": 742,
+                "p99_us": 3623,
+                "elapsed_ms": 120.79,
                 "result": 7122793472974641328
               },
               {
-                "rps": 30344.92,
-                "p50_us": 758,
-                "p99_us": 4079,
-                "elapsed_ms": 131.82,
+                "rps": 33901.6,
+                "p50_us": 712,
+                "p99_us": 3542,
+                "elapsed_ms": 117.99,
                 "result": 7122793472974641328
               }
             ]
           },
           "math": {
-            "rps": 15900.32,
-            "p50_us": 900,
-            "p99_us": 2294,
-            "elapsed_ms": 100.63,
+            "rps": 16280.48,
+            "p50_us": 873,
+            "p99_us": 2288,
+            "elapsed_ms": 98.28,
             "result": 9935159468188454269,
             "runs": [
               {
-                "rps": 15907.04,
-                "p50_us": 900,
-                "p99_us": 2398,
-                "elapsed_ms": 100.58,
+                "rps": 15404.34,
+                "p50_us": 944,
+                "p99_us": 2288,
+                "elapsed_ms": 103.87,
                 "result": 9935159468188454269
               },
               {
-                "rps": 15900.32,
-                "p50_us": 885,
-                "p99_us": 2294,
-                "elapsed_ms": 100.63,
+                "rps": 16280.48,
+                "p50_us": 873,
+                "p99_us": 2401,
+                "elapsed_ms": 98.28,
                 "result": 9935159468188454269
               },
               {
-                "rps": 15330.82,
-                "p50_us": 926,
-                "p99_us": 2237,
-                "elapsed_ms": 104.36,
+                "rps": 16539.65,
+                "p50_us": 860,
+                "p99_us": 2267,
+                "elapsed_ms": 96.74,
                 "result": 9935159468188454269
               }
             ]
           }
         },
         "cli": {
-          "rps": 16854.31,
-          "p50_us": 1698,
-          "p99_us": 6140,
-          "elapsed_ms": 118.66,
+          "rps": 18347.96,
+          "p50_us": 1580,
+          "p99_us": 5440,
+          "elapsed_ms": 109.0,
           "result": 7122793472974641328,
           "runs": [
             {
-              "rps": 17538.57,
-              "p50_us": 1592,
-              "p99_us": 5260,
-              "elapsed_ms": 114.03,
+              "rps": 18347.96,
+              "p50_us": 1628,
+              "p99_us": 5440,
+              "elapsed_ms": 109.0,
               "result": 7122793472974641328
             },
             {
-              "rps": 16854.31,
-              "p50_us": 1698,
-              "p99_us": 6140,
-              "elapsed_ms": 118.66,
+              "rps": 18185.87,
+              "p50_us": 1568,
+              "p99_us": 5588,
+              "elapsed_ms": 109.97,
               "result": 7122793472974641328
             },
             {
-              "rps": 15587.32,
-              "p50_us": 1707,
-              "p99_us": 6769,
-              "elapsed_ms": 128.31,
+              "rps": 18621.47,
+              "p50_us": 1580,
+              "p99_us": 5121,
+              "elapsed_ms": 107.4,
               "result": 7122793472974641328
             }
           ]
@@ -177,7 +177,7 @@
       "name": "Rust (LLVM)",
       "language": "rust",
       "safe": true,
-      "clean_build_s": 10.22,
+      "clean_build_s": 9.65,
       "artifacts": {
         "server": {
           "path": "challenges/01-http-math/rust/target-llvm/release/math-server",
@@ -191,99 +191,99 @@
         }
       },
       "dev": {
-        "incremental_ms": 419,
+        "incremental_ms": 427,
         "check_ms": null
       },
       "runtime": {
-        "peak_rss_mb": 5.57,
+        "peak_rss_mb": 5.43,
         "regimes": {
           "concurrency": {
-            "rps": 63061.75,
-            "p50_us": 479,
-            "p99_us": 937,
-            "elapsed_ms": 63.43,
+            "rps": 63437.91,
+            "p50_us": 482,
+            "p99_us": 891,
+            "elapsed_ms": 63.05,
             "result": 7122793472974641328,
             "runs": [
               {
-                "rps": 62915.16,
-                "p50_us": 479,
-                "p99_us": 937,
-                "elapsed_ms": 63.58,
+                "rps": 63437.91,
+                "p50_us": 482,
+                "p99_us": 861,
+                "elapsed_ms": 63.05,
                 "result": 7122793472974641328
               },
               {
-                "rps": 63222.11,
-                "p50_us": 483,
-                "p99_us": 874,
-                "elapsed_ms": 63.27,
+                "rps": 63627.33,
+                "p50_us": 472,
+                "p99_us": 901,
+                "elapsed_ms": 62.87,
                 "result": 7122793472974641328
               },
               {
-                "rps": 63061.75,
-                "p50_us": 470,
-                "p99_us": 1001,
-                "elapsed_ms": 63.43,
+                "rps": 61071.57,
+                "p50_us": 497,
+                "p99_us": 891,
+                "elapsed_ms": 65.5,
                 "result": 7122793472974641328
               }
             ]
           },
           "math": {
-            "rps": 21628.91,
-            "p50_us": 699,
-            "p99_us": 1280,
-            "elapsed_ms": 73.98,
+            "rps": 20198.88,
+            "p50_us": 741,
+            "p99_us": 1367,
+            "elapsed_ms": 79.21,
             "result": 9935159468188454269,
             "runs": [
               {
-                "rps": 21847.77,
-                "p50_us": 697,
-                "p99_us": 1193,
-                "elapsed_ms": 73.23,
+                "rps": 20099.17,
+                "p50_us": 749,
+                "p99_us": 1367,
+                "elapsed_ms": 79.61,
                 "result": 9935159468188454269
               },
               {
-                "rps": 20955.8,
-                "p50_us": 718,
-                "p99_us": 1357,
-                "elapsed_ms": 76.35,
+                "rps": 20198.88,
+                "p50_us": 741,
+                "p99_us": 1482,
+                "elapsed_ms": 79.21,
                 "result": 9935159468188454269
               },
               {
-                "rps": 21628.91,
-                "p50_us": 699,
-                "p99_us": 1280,
-                "elapsed_ms": 73.98,
+                "rps": 21379.18,
+                "p50_us": 709,
+                "p99_us": 1210,
+                "elapsed_ms": 74.84,
                 "result": 9935159468188454269
               }
             ]
           }
         },
         "cli": {
-          "rps": 52614.72,
-          "p50_us": 557,
-          "p99_us": 1147,
-          "elapsed_ms": 38.01,
+          "rps": 64883.39,
+          "p50_us": 456,
+          "p99_us": 943,
+          "elapsed_ms": 30.82,
           "result": 7122793472974641328,
           "runs": [
             {
-              "rps": 52614.72,
-              "p50_us": 557,
-              "p99_us": 1147,
-              "elapsed_ms": 38.01,
+              "rps": 61631.32,
+              "p50_us": 474,
+              "p99_us": 1166,
+              "elapsed_ms": 32.45,
               "result": 7122793472974641328
             },
             {
-              "rps": 47858.62,
-              "p50_us": 609,
-              "p99_us": 1301,
-              "elapsed_ms": 41.79,
+              "rps": 65997.71,
+              "p50_us": 439,
+              "p99_us": 943,
+              "elapsed_ms": 30.3,
               "result": 7122793472974641328
             },
             {
-              "rps": 58921.47,
-              "p50_us": 503,
-              "p99_us": 999,
-              "elapsed_ms": 33.94,
+              "rps": 64883.39,
+              "p50_us": 456,
+              "p99_us": 875,
+              "elapsed_ms": 30.82,
               "result": 7122793472974641328
             }
           ]
@@ -295,7 +295,7 @@
       "name": "Rust (Forge)",
       "language": "rust",
       "safe": true,
-      "clean_build_s": 0.39,
+      "clean_build_s": 0.34,
       "artifacts": {
         "server": {
           "path": "challenges/01-http-math/rust/target-forge/release/math-server",
@@ -309,99 +309,99 @@
         }
       },
       "dev": {
-        "incremental_ms": 426,
+        "incremental_ms": 496,
         "check_ms": null
       },
       "runtime": {
-        "peak_rss_mb": 5.7,
+        "peak_rss_mb": 5.59,
         "regimes": {
           "concurrency": {
-            "rps": 63850.62,
-            "p50_us": 470,
-            "p99_us": 911,
-            "elapsed_ms": 62.65,
+            "rps": 63556.93,
+            "p50_us": 475,
+            "p99_us": 928,
+            "elapsed_ms": 62.94,
             "result": 7122793472974641328,
             "runs": [
               {
-                "rps": 67262.9,
-                "p50_us": 443,
-                "p99_us": 879,
-                "elapsed_ms": 59.47,
+                "rps": 63556.93,
+                "p50_us": 475,
+                "p99_us": 964,
+                "elapsed_ms": 62.94,
                 "result": 7122793472974641328
               },
               {
-                "rps": 63850.62,
-                "p50_us": 470,
-                "p99_us": 911,
-                "elapsed_ms": 62.65,
+                "rps": 62217.12,
+                "p50_us": 487,
+                "p99_us": 917,
+                "elapsed_ms": 64.29,
                 "result": 7122793472974641328
               },
               {
-                "rps": 63760.01,
-                "p50_us": 471,
-                "p99_us": 989,
-                "elapsed_ms": 62.74,
+                "rps": 65186.34,
+                "p50_us": 458,
+                "p99_us": 928,
+                "elapsed_ms": 61.36,
                 "result": 7122793472974641328
               }
             ]
           },
           "math": {
-            "rps": 21218.87,
-            "p50_us": 713,
-            "p99_us": 1294,
-            "elapsed_ms": 75.4,
+            "rps": 20486.37,
+            "p50_us": 740,
+            "p99_us": 1285,
+            "elapsed_ms": 78.1,
             "result": 9935159468188454269,
             "runs": [
               {
-                "rps": 20823.66,
-                "p50_us": 730,
-                "p99_us": 1294,
-                "elapsed_ms": 76.84,
+                "rps": 20157.01,
+                "p50_us": 751,
+                "p99_us": 1260,
+                "elapsed_ms": 79.38,
                 "result": 9935159468188454269
               },
               {
-                "rps": 21218.87,
-                "p50_us": 713,
-                "p99_us": 1306,
-                "elapsed_ms": 75.4,
+                "rps": 20486.37,
+                "p50_us": 740,
+                "p99_us": 1285,
+                "elapsed_ms": 78.1,
                 "result": 9935159468188454269
               },
               {
-                "rps": 21452.61,
-                "p50_us": 711,
-                "p99_us": 1236,
-                "elapsed_ms": 74.58,
+                "rps": 21143.04,
+                "p50_us": 714,
+                "p99_us": 1289,
+                "elapsed_ms": 75.68,
                 "result": 9935159468188454269
               }
             ]
           }
         },
         "cli": {
-          "rps": 52769.78,
-          "p50_us": 544,
-          "p99_us": 1110,
-          "elapsed_ms": 37.9,
+          "rps": 64937.43,
+          "p50_us": 453,
+          "p99_us": 822,
+          "elapsed_ms": 30.8,
           "result": 7122793472974641328,
           "runs": [
             {
-              "rps": 52769.78,
-              "p50_us": 544,
-              "p99_us": 1189,
-              "elapsed_ms": 37.9,
+              "rps": 63869.23,
+              "p50_us": 454,
+              "p99_us": 919,
+              "elapsed_ms": 31.31,
               "result": 7122793472974641328
             },
             {
-              "rps": 52715.57,
-              "p50_us": 559,
-              "p99_us": 1110,
-              "elapsed_ms": 37.94,
+              "rps": 64937.43,
+              "p50_us": 453,
+              "p99_us": 822,
+              "elapsed_ms": 30.8,
               "result": 7122793472974641328
             },
             {
-              "rps": 56863.65,
-              "p50_us": 523,
-              "p99_us": 967,
-              "elapsed_ms": 35.17,
+              "rps": 66881.03,
+              "p50_us": 443,
+              "p99_us": 782,
+              "elapsed_ms": 29.9,
               "result": 7122793472974641328
             }
           ]
@@ -413,113 +413,113 @@
       "name": "Blood 0.0.23",
       "language": "blood",
       "safe": true,
-      "clean_build_s": 6.12,
+      "clean_build_s": 8.33,
       "artifacts": {
         "server": {
           "path": "challenges/01-http-math/blood/bin/math-server",
-          "bytes": 1412192,
-          "mb": 1.35
+          "bytes": 1305696,
+          "mb": 1.25
         },
         "cli": {
           "path": "challenges/01-http-math/blood/bin/math-cli",
-          "bytes": 2341984,
+          "bytes": 2333792,
           "mb": 2.23
         }
       },
       "dev": {
-        "incremental_ms": 890,
-        "check_ms": 60
+        "incremental_ms": 880,
+        "check_ms": 106
       },
       "runtime": {
-        "peak_rss_mb": 5.67,
+        "peak_rss_mb": 5.92,
         "regimes": {
           "concurrency": {
-            "rps": 23307.78,
-            "p50_us": 1340,
-            "p99_us": 2308,
-            "elapsed_ms": 171.62,
+            "rps": 60956.47,
+            "p50_us": 492,
+            "p99_us": 1016,
+            "elapsed_ms": 65.62,
             "result": 7122793472974641328,
             "runs": [
               {
-                "rps": 24020.82,
-                "p50_us": 1288,
-                "p99_us": 2247,
-                "elapsed_ms": 166.52,
+                "rps": 59602.67,
+                "p50_us": 502,
+                "p99_us": 1049,
+                "elapsed_ms": 67.11,
                 "result": 7122793472974641328
               },
               {
-                "rps": 23307.78,
-                "p50_us": 1340,
-                "p99_us": 2308,
-                "elapsed_ms": 171.62,
+                "rps": 61078.65,
+                "p50_us": 484,
+                "p99_us": 989,
+                "elapsed_ms": 65.49,
                 "result": 7122793472974641328
               },
               {
-                "rps": 21761.81,
-                "p50_us": 1374,
-                "p99_us": 4021,
-                "elapsed_ms": 183.81,
+                "rps": 60956.47,
+                "p50_us": 492,
+                "p99_us": 1016,
+                "elapsed_ms": 65.62,
                 "result": 7122793472974641328
               }
             ]
           },
           "math": {
-            "rps": 13377.88,
-            "p50_us": 1076,
-            "p99_us": 2923,
-            "elapsed_ms": 119.6,
+            "rps": 18837.18,
+            "p50_us": 682,
+            "p99_us": 1927,
+            "elapsed_ms": 84.94,
             "result": 9935159468188454269,
             "runs": [
               {
-                "rps": 16814.73,
-                "p50_us": 879,
-                "p99_us": 2923,
-                "elapsed_ms": 95.15,
+                "rps": 18378.35,
+                "p50_us": 703,
+                "p99_us": 1950,
+                "elapsed_ms": 87.06,
                 "result": 9935159468188454269
               },
               {
-                "rps": 12952.2,
-                "p50_us": 1076,
-                "p99_us": 4210,
-                "elapsed_ms": 123.53,
+                "rps": 18837.18,
+                "p50_us": 675,
+                "p99_us": 1927,
+                "elapsed_ms": 84.94,
                 "result": 9935159468188454269
               },
               {
-                "rps": 13377.88,
-                "p50_us": 1101,
-                "p99_us": 2836,
-                "elapsed_ms": 119.6,
+                "rps": 20837.2,
+                "p50_us": 682,
+                "p99_us": 1577,
+                "elapsed_ms": 76.79,
                 "result": 9935159468188454269
               }
             ]
           }
         },
         "cli": {
-          "rps": 27818.07,
-          "p50_us": 479,
-          "p99_us": 1352,
-          "elapsed_ms": 71.9,
+          "rps": 31864.38,
+          "p50_us": 443,
+          "p99_us": 1479,
+          "elapsed_ms": 62.77,
           "result": 7122793472974641328,
           "runs": [
             {
-              "rps": 27818.07,
-              "p50_us": 480,
-              "p99_us": 1352,
-              "elapsed_ms": 71.9,
+              "rps": 27724.77,
+              "p50_us": 428,
+              "p99_us": 1191,
+              "elapsed_ms": 72.14,
               "result": 7122793472974641328
             },
             {
-              "rps": 26154.14,
-              "p50_us": 470,
-              "p99_us": 1236,
-              "elapsed_ms": 76.47,
+              "rps": 34882.24,
+              "p50_us": 446,
+              "p99_us": 1479,
+              "elapsed_ms": 57.34,
               "result": 7122793472974641328
             },
             {
-              "rps": 28205.66,
-              "p50_us": 479,
-              "p99_us": 1470,
-              "elapsed_ms": 70.91,
+              "rps": 31864.38,
+              "p50_us": 443,
+              "p99_us": 1636,
+              "elapsed_ms": 62.77,
               "result": 7122793472974641328
             }
           ]
@@ -531,7 +531,7 @@
       "name": "C++ (g++)",
       "language": "cpp",
       "safe": false,
-      "clean_build_s": 1.74,
+      "clean_build_s": 1.71,
       "artifacts": {
         "server": {
           "path": "challenges/01-http-math/cpp/bin-gpp/math-server",
@@ -545,99 +545,99 @@
         }
       },
       "dev": {
-        "incremental_ms": 460,
+        "incremental_ms": 458,
         "check_ms": null
       },
       "runtime": {
-        "peak_rss_mb": 4.32,
+        "peak_rss_mb": 4.35,
         "regimes": {
           "concurrency": {
-            "rps": 48386.32,
-            "p50_us": 599,
-            "p99_us": 1384,
-            "elapsed_ms": 82.67,
+            "rps": 64697.11,
+            "p50_us": 456,
+            "p99_us": 940,
+            "elapsed_ms": 61.83,
             "result": 7122793472974641328,
             "runs": [
               {
-                "rps": 53005.24,
-                "p50_us": 553,
-                "p99_us": 1289,
-                "elapsed_ms": 75.46,
+                "rps": 64699.61,
+                "p50_us": 454,
+                "p99_us": 927,
+                "elapsed_ms": 61.82,
                 "result": 7122793472974641328
               },
               {
-                "rps": 48386.32,
-                "p50_us": 599,
-                "p99_us": 1514,
-                "elapsed_ms": 82.67,
+                "rps": 63735.3,
+                "p50_us": 456,
+                "p99_us": 1037,
+                "elapsed_ms": 62.76,
                 "result": 7122793472974641328
               },
               {
-                "rps": 47753.42,
-                "p50_us": 609,
-                "p99_us": 1384,
-                "elapsed_ms": 83.76,
+                "rps": 64697.11,
+                "p50_us": 462,
+                "p99_us": 940,
+                "elapsed_ms": 61.83,
                 "result": 7122793472974641328
               }
             ]
           },
           "math": {
-            "rps": 17887.77,
-            "p50_us": 832,
-            "p99_us": 1657,
-            "elapsed_ms": 89.45,
+            "rps": 22044.4,
+            "p50_us": 679,
+            "p99_us": 1363,
+            "elapsed_ms": 72.58,
             "result": 9935159468188454269,
             "runs": [
               {
-                "rps": 17832.24,
-                "p50_us": 833,
-                "p99_us": 1600,
-                "elapsed_ms": 89.73,
+                "rps": 22778.42,
+                "p50_us": 667,
+                "p99_us": 1179,
+                "elapsed_ms": 70.24,
                 "result": 9935159468188454269
               },
               {
-                "rps": 17907.02,
-                "p50_us": 832,
-                "p99_us": 1657,
-                "elapsed_ms": 89.35,
+                "rps": 22044.4,
+                "p50_us": 679,
+                "p99_us": 1363,
+                "elapsed_ms": 72.58,
                 "result": 9935159468188454269
               },
               {
-                "rps": 17887.77,
-                "p50_us": 831,
-                "p99_us": 1669,
-                "elapsed_ms": 89.45,
+                "rps": 21880.82,
+                "p50_us": 682,
+                "p99_us": 1457,
+                "elapsed_ms": 73.12,
                 "result": 9935159468188454269
               }
             ]
           }
         },
         "cli": {
-          "rps": 49935.98,
-          "p50_us": 551,
-          "p99_us": 1073,
-          "elapsed_ms": 40.05,
+          "rps": 54497.15,
+          "p50_us": 502,
+          "p99_us": 1012,
+          "elapsed_ms": 36.7,
           "result": 7122793472974641328,
           "runs": [
             {
-              "rps": 49040.29,
-              "p50_us": 561,
-              "p99_us": 1159,
-              "elapsed_ms": 40.78,
+              "rps": 54497.15,
+              "p50_us": 509,
+              "p99_us": 977,
+              "elapsed_ms": 36.7,
               "result": 7122793472974641328
             },
             {
-              "rps": 49935.98,
-              "p50_us": 551,
-              "p99_us": 1073,
-              "elapsed_ms": 40.05,
+              "rps": 55800.31,
+              "p50_us": 486,
+              "p99_us": 1012,
+              "elapsed_ms": 35.84,
               "result": 7122793472974641328
             },
             {
-              "rps": 51695.79,
-              "p50_us": 538,
-              "p99_us": 1066,
-              "elapsed_ms": 38.69,
+              "rps": 54416.94,
+              "p50_us": 502,
+              "p99_us": 1028,
+              "elapsed_ms": 36.75,
               "result": 7122793472974641328
             }
           ]
@@ -649,7 +649,7 @@
       "name": "C++ (ftlc)",
       "language": "cpp",
       "safe": false,
-      "clean_build_s": 0.08,
+      "clean_build_s": 0.07,
       "artifacts": {
         "server": {
           "path": "challenges/01-http-math/cpp/bin-ftlc/math-server",
@@ -663,99 +663,99 @@
         }
       },
       "dev": {
-        "incremental_ms": 27,
+        "incremental_ms": 17,
         "check_ms": null
       },
       "runtime": {
-        "peak_rss_mb": 0.81,
+        "peak_rss_mb": 0.82,
         "regimes": {
           "concurrency": {
-            "rps": 53337.58,
-            "p50_us": 550,
-            "p99_us": 1339,
-            "elapsed_ms": 74.99,
+            "rps": 64779.73,
+            "p50_us": 460,
+            "p99_us": 957,
+            "elapsed_ms": 61.75,
             "result": 7122793472974641328,
             "runs": [
               {
-                "rps": 53258.24,
-                "p50_us": 550,
-                "p99_us": 1339,
-                "elapsed_ms": 75.11,
+                "rps": 66036.15,
+                "p50_us": 448,
+                "p99_us": 908,
+                "elapsed_ms": 60.57,
                 "result": 7122793472974641328
               },
               {
-                "rps": 54161.45,
-                "p50_us": 529,
-                "p99_us": 1670,
-                "elapsed_ms": 73.85,
+                "rps": 64779.73,
+                "p50_us": 460,
+                "p99_us": 957,
+                "elapsed_ms": 61.75,
                 "result": 7122793472974641328
               },
               {
-                "rps": 53337.58,
-                "p50_us": 552,
-                "p99_us": 1204,
-                "elapsed_ms": 74.99,
+                "rps": 62162.16,
+                "p50_us": 479,
+                "p99_us": 1045,
+                "elapsed_ms": 64.35,
                 "result": 7122793472974641328
               }
             ]
           },
           "math": {
-            "rps": 19598.64,
-            "p50_us": 758,
-            "p99_us": 1544,
-            "elapsed_ms": 81.64,
+            "rps": 22383.91,
+            "p50_us": 672,
+            "p99_us": 1206,
+            "elapsed_ms": 71.48,
             "result": 9935159468188454269,
             "runs": [
               {
-                "rps": 19598.64,
-                "p50_us": 758,
-                "p99_us": 1569,
-                "elapsed_ms": 81.64,
+                "rps": 22383.91,
+                "p50_us": 672,
+                "p99_us": 1206,
+                "elapsed_ms": 71.48,
                 "result": 9935159468188454269
               },
               {
-                "rps": 19097.43,
-                "p50_us": 776,
-                "p99_us": 1544,
-                "elapsed_ms": 83.78,
+                "rps": 23211.57,
+                "p50_us": 653,
+                "p99_us": 1190,
+                "elapsed_ms": 68.93,
                 "result": 9935159468188454269
               },
               {
-                "rps": 20491.14,
-                "p50_us": 740,
-                "p99_us": 1359,
-                "elapsed_ms": 78.08,
+                "rps": 21747.66,
+                "p50_us": 689,
+                "p99_us": 1406,
+                "elapsed_ms": 73.57,
                 "result": 9935159468188454269
               }
             ]
           }
         },
         "cli": {
-          "rps": 46906.49,
-          "p50_us": 550,
-          "p99_us": 1247,
-          "elapsed_ms": 42.64,
+          "rps": 56363.36,
+          "p50_us": 489,
+          "p99_us": 931,
+          "elapsed_ms": 35.48,
           "result": 7122793472974641328,
           "runs": [
             {
-              "rps": 46874.96,
-              "p50_us": 585,
-              "p99_us": 1286,
-              "elapsed_ms": 42.67,
+              "rps": 56160.94,
+              "p50_us": 496,
+              "p99_us": 931,
+              "elapsed_ms": 35.61,
               "result": 7122793472974641328
             },
             {
-              "rps": 51120.47,
-              "p50_us": 537,
-              "p99_us": 1180,
-              "elapsed_ms": 39.12,
+              "rps": 56363.36,
+              "p50_us": 489,
+              "p99_us": 931,
+              "elapsed_ms": 35.48,
               "result": 7122793472974641328
             },
             {
-              "rps": 46906.49,
-              "p50_us": 550,
-              "p99_us": 1247,
-              "elapsed_ms": 42.64,
+              "rps": 56543.7,
+              "p50_us": 474,
+              "p99_us": 1086,
+              "elapsed_ms": 35.37,
               "result": 7122793472974641328
             }
           ]
