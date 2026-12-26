@@ -61,7 +61,7 @@ fn parse_port() -> u16 needs { std.sys.Env } {
 pub fn main() {
     provide { std.sys.Host, std.tasks.PoolTasks } {
         let port = parse_port()
-        let shards = 16u64
+        let shards = std.tasks.Tasks.width()
         std.sys.Stdio.eprintln("blood math-server listening on 127.0.0.1:$port (reuseport shards=$shards)")
         scope {
             let tasks: Vec<std.tasks.Task<(), std.tasks.NoError>> = Vec.new_linear<std.tasks.Task<(), std.tasks.NoError>>()
