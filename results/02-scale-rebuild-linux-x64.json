@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp_utc": "2026-12-26T17:09:32Z",
+  "timestamp_utc": "2026-12-26T17:42:40Z",
   "challenge": {
     "id": "02-scale-rebuild",
     "name": "Multi-Module DAG Incremental Rebuild (64 Modules)",
@@ -30,11 +30,56 @@
   },
   "contenders": [
     {
+      "id": "go",
+      "name": "Go 1.27",
+      "language": "go",
+      "safe": true,
+      "clean_build_s": 3.26,
+      "artifacts": {
+        "app": {
+          "path": "challenges/02-scale-rebuild/generated/go/bin/scale-app",
+          "bytes": 2416800,
+          "mb": 2.3
+        }
+      },
+      "dev": null,
+      "runtime": {
+        "verified_checksum": 5226354786568996173,
+        "clean_dev_s": 3.35,
+        "leaf_ms": 111,
+        "leaf_runs_ms": [
+          119,
+          109,
+          111
+        ],
+        "mid_ms": 336,
+        "mid_runs_ms": [
+          336,
+          335,
+          336
+        ],
+        "core_ms": 1280,
+        "core_runs_ms": [
+          1266,
+          1280,
+          1288
+        ],
+        "leaf_test_ms": 146,
+        "leaf_test_runs_ms": [
+          144,
+          146,
+          154
+        ],
+        "core_check_ms": null
+      },
+      "notes": {}
+    },
+    {
       "id": "rust-llvm",
       "name": "Rust (LLVM)",
       "language": "rust",
       "safe": true,
-      "clean_build_s": 2.97,
+      "clean_build_s": 3.2,
       "artifacts": {
         "app": {
           "path": "challenges/02-scale-rebuild/generated/rust/target-llvm/release/scale-app",
@@ -45,32 +90,32 @@
       "dev": null,
       "runtime": {
         "verified_checksum": 5226354786568996173,
-        "clean_dev_s": 1.48,
-        "leaf_ms": 248,
+        "clean_dev_s": 1.53,
+        "leaf_ms": 256,
         "leaf_runs_ms": [
-          250,
           248,
-          248
+          261,
+          256
         ],
-        "mid_ms": 487,
+        "mid_ms": 512,
         "mid_runs_ms": [
-          485,
-          487,
-          491
+          512,
+          525,
+          500
         ],
-        "core_ms": 788,
+        "core_ms": 852,
         "core_runs_ms": [
-          935,
-          770,
-          788
+          995,
+          791,
+          852
         ],
-        "leaf_test_ms": 237,
+        "leaf_test_ms": 232,
         "leaf_test_runs_ms": [
-          242,
-          237,
-          220
+          222,
+          232,
+          240
         ],
-        "core_check_ms": 788
+        "core_check_ms": 760
       },
       "notes": {}
     },
@@ -79,7 +124,7 @@
       "name": "Rust (Forge)",
       "language": "rust",
       "safe": true,
-      "clean_build_s": 0.18,
+      "clean_build_s": 1.51,
       "artifacts": {
         "app": {
           "path": "challenges/02-scale-rebuild/generated/rust/target-forge/release/scale-app",
@@ -90,24 +135,24 @@
       "dev": null,
       "runtime": {
         "verified_checksum": 5226354786568996173,
-        "clean_dev_s": 0.21,
-        "leaf_ms": 325,
+        "clean_dev_s": 1.82,
+        "leaf_ms": 332,
         "leaf_runs_ms": [
-          337,
-          313,
-          325
+          332,
+          322,
+          336
         ],
-        "mid_ms": 615,
+        "mid_ms": 604,
         "mid_runs_ms": [
-          715,
-          583,
-          615
+          614,
+          598,
+          604
         ],
-        "core_ms": 1025,
+        "core_ms": 943,
         "core_runs_ms": [
-          1172,
-          931,
-          1025
+          1059,
+          943,
+          889
         ],
         "leaf_test_ms": null,
         "leaf_test_runs_ms": [],
@@ -120,7 +165,7 @@
       "name": "Blood 0.0.23",
       "language": "blood",
       "safe": true,
-      "clean_build_s": 0.27,
+      "clean_build_s": 3.01,
       "artifacts": {
         "app": {
           "path": "challenges/02-scale-rebuild/generated/blood/bin/scale-app",
@@ -131,77 +176,32 @@
       "dev": null,
       "runtime": {
         "verified_checksum": 5226354786568996173,
-        "clean_dev_s": 0.64,
-        "leaf_ms": 787,
+        "clean_dev_s": 1.95,
+        "leaf_ms": 331,
         "leaf_runs_ms": [
-          753,
-          787,
-          818
+          346,
+          326,
+          331
         ],
-        "mid_ms": 697,
+        "mid_ms": 576,
         "mid_runs_ms": [
-          713,
-          697,
-          677
+          576,
+          547,
+          619
         ],
-        "core_ms": 681,
+        "core_ms": 507,
         "core_runs_ms": [
-          724,
-          654,
-          681
+          509,
+          507,
+          493
         ],
-        "leaf_test_ms": 750,
+        "leaf_test_ms": 253,
         "leaf_test_runs_ms": [
-          707,
-          756,
-          750
+          253,
+          249,
+          254
         ],
-        "core_check_ms": 512
-      },
-      "notes": {}
-    },
-    {
-      "id": "go",
-      "name": "Go 1.27",
-      "language": "go",
-      "safe": true,
-      "clean_build_s": 2.9,
-      "artifacts": {
-        "app": {
-          "path": "challenges/02-scale-rebuild/generated/go/bin/scale-app",
-          "bytes": 2420896,
-          "mb": 2.31
-        }
-      },
-      "dev": null,
-      "runtime": {
-        "verified_checksum": 5226354786568996173,
-        "clean_dev_s": 3.07,
-        "leaf_ms": 115,
-        "leaf_runs_ms": [
-          115,
-          116,
-          109
-        ],
-        "mid_ms": 328,
-        "mid_runs_ms": [
-          325,
-          330,
-          328
-        ],
-        "core_ms": 1278,
-        "core_runs_ms": [
-          1282,
-          1252,
-          1278
-        ],
-        "leaf_test_ms": 134,
-        "leaf_test_runs_ms": [
-          134,
-          131,
-          135
-        ],
-        "core_check_ms": null
+        "core_check_ms": 474
       },
       "notes": {}
     },
@@ -210,41 +210,41 @@
       "name": "C++ (Fil-C)",
       "language": "cpp",
       "safe": true,
-      "clean_build_s": 10.48,
+      "clean_build_s": 11.8,
       "artifacts": {
         "app": {
           "path": "challenges/02-scale-rebuild/generated/cpp/bin-filc-rel/scale-app",
-          "bytes": 6396080,
+          "bytes": 6391984,
           "mb": 6.1
         }
       },
       "dev": null,
       "runtime": {
         "verified_checksum": 5226354786568996173,
-        "clean_dev_s": 5.94,
-        "leaf_ms": 541,
+        "clean_dev_s": 5.8,
+        "leaf_ms": 522,
         "leaf_runs_ms": [
-          560,
-          541,
-          531
+          522,
+          507,
+          522
         ],
-        "mid_ms": 3281,
+        "mid_ms": 3135,
         "mid_runs_ms": [
-          3064,
-          3291,
-          3281
+          3252,
+          3077,
+          3135
         ],
-        "core_ms": 6170,
+        "core_ms": 6110,
         "core_runs_ms": [
-          6131,
-          6195,
-          6170
+          6220,
+          6110,
+          6057
         ],
-        "leaf_test_ms": 547,
+        "leaf_test_ms": 549,
         "leaf_test_runs_ms": [
-          553,
-          545,
-          547
+          567,
+          549,
+          535
         ],
         "core_check_ms": null
       },
@@ -255,7 +255,7 @@
       "name": "C++ (ftlc)",
       "language": "cpp",
       "safe": false,
-      "clean_build_s": 0.16,
+      "clean_build_s": 0.17,
       "artifacts": {
         "app": {
           "path": "challenges/02-scale-rebuild/generated/cpp/bin-ftlc-rel/scale-app",
@@ -267,29 +267,29 @@
       "runtime": {
         "verified_checksum": 5226354786568996173,
         "clean_dev_s": 0.13,
-        "leaf_ms": 64,
+        "leaf_ms": 71,
         "leaf_runs_ms": [
-          64,
+          71,
           73,
-          55
+          71
         ],
-        "mid_ms": 77,
+        "mid_ms": 78,
         "mid_runs_ms": [
-          77,
+          82,
           78,
-          74
+          77
         ],
-        "core_ms": 117,
+        "core_ms": 114,
         "core_runs_ms": [
-          117,
+          123,
           114,
-          117
+          110
         ],
-        "leaf_test_ms": 72,
+        "leaf_test_ms": 81,
         "leaf_test_runs_ms": [
-          103,
-          72,
-          69
+          91,
+          81,
+          76
         ],
         "core_check_ms": null
       },

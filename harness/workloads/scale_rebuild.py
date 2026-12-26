@@ -209,6 +209,7 @@ def run_workload(
                 scale_cfg["check_cmd"],
                 env,
                 runs,
+                warmup_cmd=scale_cfg["check_cmd"],
             )
 
         results[cid] = {

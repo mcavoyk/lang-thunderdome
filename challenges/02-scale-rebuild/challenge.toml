@@ -16,6 +16,40 @@ expected_checksum = 5226354786568996173
 # --- Contenders ---
 
 [[contenders]]
+id = "go"
+name = "Go 1.27"
+language = "go"
+dir = "generated/go"
+safe = true
+targets = ["linux-x64", "linux-arm64"]
+test_cmd = "go test ./..."
+
+[contenders.release]
+clean_cmd = "rm -rf bin && go clean -cache"
+build_cmd = "mkdir -p bin && go build -ldflags='-s -w' -o bin/scale-app ./cmd/app"
+artifacts = { app = "bin/scale-app" }
+
+[contenders.release.target_overrides.linux-arm64]
+clean_cmd = "rm -rf bin-arm64"
+build_cmd = "mkdir -p bin-arm64 && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags='-s -w' -o bin-arm64/scale-app ./cmd/app"
+artifacts = { app = "bin-arm64/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "rm -rf bin/scale-app-dev && go clean -cache"
+build_cmd = "mkdir -p bin && go build -o bin/scale-app-dev ./cmd/app"
+leaf_test_cmd = "go test ./internal/mod063"
+leaf_file = "internal/mod063/mod.go"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "_ = ctx.Seed ^ {nonce} // LEAF_EDIT_MARKER"
+mid_file = "internal/mod032/mod.go"
+mid_marker = "const MidRev uint64 = 1 // MID_EDIT_MARKER"
+mid_replacement = "const MidRev uint64 = {nonce} // MID_EDIT_MARKER"
+core_file = "internal/core/core.go"
+core_marker = "CoreRev uint64 = 1 // CORE_EDIT_MARKER"
+core_replacement = "CoreRev uint64 = {nonce} // CORE_EDIT_MARKER"
+
+
+[[contenders]]
 id = "rust-llvm"
 name = "Rust (LLVM)"
 language = "rust"
@@ -60,12 +94,12 @@ targets = ["linux-x64"]
 
 [contenders.release]
 clean_cmd = "rm -rf target-forge/release"
-build_cmd = "forge build --release --target-dir target-forge --bin scale-app"
+build_cmd = "forge build --no-store --release --target-dir target-forge --bin scale-app"
 artifacts = { app = "target-forge/release/scale-app" }
 
 [contenders.scale_dev]
-clean_cmd = "rm -rf target-forge/debug"
-build_cmd = "forge build --target-dir target-forge --bin scale-app"
+clean_cmd = "rm -rf target-forge/debug target-forge/.forge-store"
+build_cmd = "FORGE_STORE=$PWD/target-forge/.forge-store forge build --target-dir target-forge --bin scale-app"
 leaf_file = "domain-15/src/mod_063.rs"
 leaf_marker = "// LEAF_EDIT_MARKER"
 leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // LEAF_EDIT_MARKER"
@@ -87,15 +121,15 @@ targets = ["linux-x64"]
 test_cmd = "blood test"
 
 [contenders.release]
-clean_cmd = "rm -rf bin .blood"
-build_cmd = "mkdir -p bin && blood build --slot app app.main.main -o bin/scale-app"
+clean_cmd = "rm -rf bin /tmp/thunderdome-02-blood-rel-db /tmp/thunderdome-02-blood-rel-objs"
+build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-rel-objs blood --db /tmp/thunderdome-02-blood-rel-db build app.main.main -o bin/scale-app"
 artifacts = { app = "bin/scale-app" }
 
 [contenders.scale_dev]
-clean_cmd = "rm -rf bin/scale-app-dev .blood"
-build_cmd = "mkdir -p bin && blood build --dev app.main.main -o bin/scale-app-dev"
-check_cmd = "blood check"
-leaf_test_cmd = "blood test -k mod_063"
+clean_cmd = "rm -rf bin/scale-app-dev /tmp/thunderdome-02-blood-dev-db /tmp/thunderdome-02-blood-dev-objs"
+build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db build --dev app.main.main -o bin/scale-app-dev"
+check_cmd = "BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db check"
+leaf_test_cmd = "BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db test -k mod_063"
 leaf_file = "mod_063.blood"
 leaf_marker = "// LEAF_EDIT_MARKER"
 leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce} // LEAF_EDIT_MARKER"
@@ -105,40 +139,6 @@ mid_replacement = "pub const MID_REV: u64 = {nonce} // MID_EDIT_MARKER"
 core_file = "core.blood"
 core_marker = "pub const CORE_REV: u64 = 1 // CORE_EDIT_MARKER"
 core_replacement = "pub const CORE_REV: u64 = {nonce} // CORE_EDIT_MARKER"
-
-
-[[contenders]]
-id = "go"
-name = "Go 1.27"
-language = "go"
-dir = "generated/go"
-safe = true
-targets = ["linux-x64", "linux-arm64"]
-test_cmd = "go test ./..."
-
-[contenders.release]
-clean_cmd = "rm -rf bin && go clean -cache"
-build_cmd = "mkdir -p bin && go build -ldflags='-s -w' -o bin/scale-app ./cmd/app"
-artifacts = { app = "bin/scale-app" }
-
-[contenders.release.target_overrides.linux-arm64]
-clean_cmd = "rm -rf bin-arm64"
-build_cmd = "mkdir -p bin-arm64 && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -ldflags='-s -w' -o bin-arm64/scale-app ./cmd/app"
-artifacts = { app = "bin-arm64/scale-app" }
-
-[contenders.scale_dev]
-clean_cmd = "rm -rf bin/scale-app-dev && go clean -cache"
-build_cmd = "mkdir -p bin && go build -o bin/scale-app-dev ./cmd/app"
-leaf_test_cmd = "go test ./internal/mod063"
-leaf_file = "internal/mod063/mod.go"
-leaf_marker = "// LEAF_EDIT_MARKER"
-leaf_replacement = "_ = ctx.Seed ^ {nonce} // LEAF_EDIT_MARKER"
-mid_file = "internal/mod032/mod.go"
-mid_marker = "const MidRev uint64 = 1 // MID_EDIT_MARKER"
-mid_replacement = "const MidRev uint64 = {nonce} // MID_EDIT_MARKER"
-core_file = "internal/core/core.go"
-core_marker = "CoreRev uint64 = 1 // CORE_EDIT_MARKER"
-core_replacement = "CoreRev uint64 = {nonce} // CORE_EDIT_MARKER"
 
 
 [[contenders]]
