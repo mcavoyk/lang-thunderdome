@@ -1,5 +1,7 @@
 # `pkg/http`: `Client.Reactor` performs ~27 heap allocations (~6.0 KiB) per keep-alive HTTP/1.1 request
 
+> **Upstream Issue:** Filed as [anomalyco/blood#6905](https://github.com/anomalyco/blood/issues/6905).
+
 ## Summary
 
 Sending small sequential keep-alive HTTP/1.1 POST requests over loopback (`127.0.0.1`) with a single `http.Client.Reactor`—even with a hoisted `ClientRequest` and streaming `Client.open` + `Client.read_body` + `Client.close_body`—performs **~27.0 heap allocations (~6.0 KiB) per request** inside `pkg/http`.

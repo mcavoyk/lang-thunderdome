@@ -1,5 +1,7 @@
 # `pkg/http`: `Client.Reactor` unconditionally links `pkg/tls` and `std.crypto` (~1.0 MB) into cleartext `http://` binaries
 
+> **Upstream Issue:** Filed as [anomalyco/blood#6899](https://github.com/anomalyco/blood/issues/6899).
+
 ## Summary
 
 A minimal cleartext-only `http://` client using `http.Client.Reactor` unconditionally links the full TLS 1.3 stack (`pkg/tls`, `pkg/tls/io`) and crypto primitives (`std.crypto`), adding **~1.02 MB (+105%)** to the release binary compared to a cleartext `http.BoundServer` in the same package:
