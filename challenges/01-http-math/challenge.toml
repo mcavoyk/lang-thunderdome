@@ -4,6 +4,9 @@ name = "HTTP/1.1 JSON Math Server & Load-Generator CLI"
 workload = "http_math"
 default_target = "linux-x64"
 supported_targets = ["linux-x64", "linux-arm64"]
+footnotes = [
+  "**¹ Blood CLI (`pkg/http` `Client.Reactor`):** Known upstream client bottlenecks currently tracked — [unconditional TLS linking (+1.0 MB)](../findings/blood/01-client-reactor-links-tls-for-cleartext.md) ([anomalyco/blood#6899](https://github.com/anomalyco/blood/issues/6899)), [~27 per-request heap allocations](../findings/blood/02-client-reactor-per-request-allocations.md) ([anomalyco/blood#6905](https://github.com/anomalyco/blood/issues/6905)), and [shared `Mutex<ReactorHub>` contention](../findings/blood/03-client-reactor-shared-mutex-contention.md) ([anomalyco/blood#5633](https://github.com/anomalyco/blood/issues/5633)).",
+]
 
 [workload]
 runs = 3
@@ -134,6 +137,10 @@ edit_marker = "// SERVER_EDIT_MARKER"
 edit_replacement = "let _t: u64 = req.seed ^ 0 // SERVER_EDIT_MARKER"
 check_cmd = "blood check"
 build_cmd = "blood build --dev app.server.main -o bin/math-server-dev"
+
+[contenders.notes]
+cli_size = "¹"
+cli_rps = "¹"
 
 
 [[contenders]]

@@ -249,9 +249,10 @@ def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[s
 
     rows: list[list[str]] = []
     for c in snapshot["contenders"]:
+        notes = c.get("notes") or {}
         arts = c.get("artifacts", {})
-        srv_mb = f"{arts['server']['mb']:.2f} MB" if "server" in arts else "—"
-        cli_mb = f"{arts['cli']['mb']:.2f} MB" if "cli" in arts else "—"
+        srv_mb = f"{arts['server']['mb']:.2f} MB{notes.get('server_size', '')}" if "server" in arts else "—"
+        cli_mb = f"{arts['cli']['mb']:.2f} MB{notes.get('cli_size', '')}" if "cli" in arts else "—"
         clean_s = f"{c['clean_build_s']:.2f} s" if c.get("clean_build_s") is not None else "—"
 
         dev = c.get("dev") or {}
@@ -271,10 +272,10 @@ def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[s
             row.append(rss)
             for r in regimes:
                 rm = (rt.get("regimes") or {}).get(r["id"])
-                row.append(f"{int(round(rm['rps'])):,}" if rm else "—")
+                row.append(f"{int(round(rm['rps'])):,}{notes.get(r['id'], '')}" if rm else "—")
             if has_cli:
                 cm = rt.get("cli")
-                row.append(f"{int(round(cm['rps'])):,}" if cm else "—")
+                row.append(f"{int(round(cm['rps'])):,}{notes.get('cli_rps', '')}" if cm else "—")
 
         rows.append(row)
 

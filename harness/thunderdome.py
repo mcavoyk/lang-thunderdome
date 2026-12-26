@@ -157,6 +157,9 @@ def render_markdown(snapshot: dict[str, Any]) -> str:
 
     lines.append("")
     lines.append("*`*` `Safe: no*` marks unsafe reference ceilings (e.g. C++20) excluded from the memory-safety rubric.*")
+    for note in ch.get("footnotes", []):
+        lines.append("")
+        lines.append(note)
     return "\n".join(lines) + "\n"
 
 
@@ -278,6 +281,7 @@ def cmd_bench(args: argparse.Namespace) -> int:
             "artifacts": artifacts_info,
             "dev": None,
             "runtime": None,
+            "notes": c.get("notes") or {},
         }
 
         size_str = ", ".join(f"{k}={v['mb']:.2f} MB" for k, v in artifacts_info.items())
