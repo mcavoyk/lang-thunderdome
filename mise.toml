@@ -1,0 +1,81 @@
+[tools]
+go = "1.27.4"
+clang = "20.1.8"
+mold = "latest"
+
+[env]
+_.path = [
+  "{{env.HOME}}/.blood/bin",
+  "{{env.HOME}}/.cargo/bin",
+  "{{env.HOME}}/.forge/bin",
+  "{{env.HOME}}/.ftlc/bin",
+]
+BLOOD_CC = "clang"
+
+# --- Release Builds ---
+[tasks."build:go"]
+description = "Build Go server and CLI (release, stripped)"
+dir = "go"
+run = """
+mkdir -p bin
+go build -ldflags="-s -w" -o bin/math-server ./cmd/server
+go build -ldflags="-s -w" -o bin/math-cli ./cmd/cli
+"""
+
+[tasks."build:rust:llvm"]
+description = "Build Rust with LLVM (release, tuned)"
+dir = "rust"
+run = """
+RUSTFLAGS="-C linker=clang -C link-arg=-fuse-ld=mold" \
+  cargo build --release --target-dir target-llvm
+"""
+
+[tasks."build:rust:forge"]
+description = "Build Rust with 0xtlt/forge (release, tuned)"
+dir = "rust"
+run = "forge build --release --target-dir target-forge"
+
+[tasks."build:blood"]
+description = "Build Blood multi-worker server and CLI (release)"
+dir = "blood"
+run = """
+mkdir -p bin
+blood build app.server.main -o bin/math-server
+blood build app.cli.main -o bin/math-cli
+"""
+
+[tasks."build:cpp:gpp"]
+description = "Build C++ server and CLI with stock g++ -O3 (stripped)"
+dir = "cpp"
+run = """
+mkdir -p bin-gpp
+g++ -std=c++20 -O3 -pthread server.cpp -o bin-gpp/math-server && strip bin-gpp/math-server
+g++ -std=c++20 -O3 -pthread cli.cpp -o bin-gpp/math-cli && strip bin-gpp/math-cli
+"""
+
+[tasks."build:cpp:ftlc"]
+description = "Build C++ server and CLI with ftlc -O3"
+dir = "cpp"
+run = """
+mkdir -p bin-ftlc
+ftlc -O3 server.cpp -o bin-ftlc/math-server
+ftlc -O3 cli.cpp -o bin-ftlc/math-cli
+"""
+
+# --- Unit Tests ---
+[tasks."test:go"]
+dir = "go"
+run = "go test ./..."
+
+[tasks."test:rust"]
+dir = "rust"
+run = "cargo test --workspace --target-dir target-llvm"
+
+[tasks."test:blood"]
+dir = "blood"
+run = "blood test"
+
+# --- Full Benchmark Suite ---
+[tasks."bench"]
+description = "Run standardized release-size, dev-incremental, and runtime benchmarks"
+run = "bash bench/run.sh"

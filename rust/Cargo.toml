@@ -1,0 +1,28 @@
+[workspace]
+members = ["core-math", "server", "cli"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+# Dev profile: tuned for fastest incremental edit->build->test loops
+[profile.dev]
+opt-level = 0
+debug = 0
+incremental = true
+
+# Release profile: tuned for small binary size + peak runtime throughput
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "abort"

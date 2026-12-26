@@ -1,0 +1,10 @@
+# Build outputs
+go/bin/
+rust/target/
+rust/target-*/
+blood/bin/
+blood/.blood/
+cpp/bin-*/
+
+# Benchmark scratch files
+*.bak
