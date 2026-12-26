@@ -144,29 +144,24 @@ cli_rps = "¹"
 
 
 [[contenders]]
-id = "cpp-gpp"
-name = "C++ (g++)"
+id = "cpp-filc"
+name = "C++ (Fil-C)"
 language = "cpp"
 dir = "cpp"
-safe = false
-targets = ["linux-x64", "linux-arm64"]
+safe = true
+targets = ["linux-x64"]
 
 [contenders.release]
-clean_cmd = "rm -rf bin-gpp"
-build_cmd = "([ -f third_party/llhttp/llhttp.c ] && [ -f third_party/simdjson/simdjson.cpp ] || sh ./fetch_deps.sh) && mkdir -p bin-gpp deps-gpp && ([ -f deps-gpp/llhttp.o ] || gcc -O3 -flto=auto -Ithird_party/llhttp -c third_party/llhttp/llhttp.c -o deps-gpp/llhttp.o) && ([ -f deps-gpp/api.o ] || gcc -O3 -flto=auto -Ithird_party/llhttp -c third_party/llhttp/api.c -o deps-gpp/api.o) && ([ -f deps-gpp/http.o ] || gcc -O3 -flto=auto -Ithird_party/llhttp -c third_party/llhttp/http.c -o deps-gpp/http.o) && ([ -f deps-gpp/simdjson.o ] || g++ -std=c++20 -O3 -flto=auto -fno-exceptions -Ithird_party/simdjson -c third_party/simdjson/simdjson.cpp -o deps-gpp/simdjson.o) && ([ -f deps-gpp/http_runtime.o ] || g++ -std=c++20 -O3 -flto=auto -fno-exceptions -pthread -Ithird_party/llhttp -Ithird_party/simdjson -c http_runtime.cpp -o deps-gpp/http_runtime.o) && { (g++ -std=c++20 -O3 -flto=auto -fno-exceptions -pthread server.cpp deps-gpp/http_runtime.o deps-gpp/simdjson.o deps-gpp/llhttp.o deps-gpp/api.o deps-gpp/http.o -o bin-gpp/math-server && strip bin-gpp/math-server) & p1=$!; (g++ -std=c++20 -O3 -flto=auto -fno-exceptions -pthread cli.cpp deps-gpp/http_runtime.o deps-gpp/simdjson.o deps-gpp/llhttp.o deps-gpp/api.o deps-gpp/http.o -o bin-gpp/math-cli && strip bin-gpp/math-cli) & p2=$!; wait $p1 && wait $p2; }"
-artifacts = { server = "bin-gpp/math-server", cli = "bin-gpp/math-cli" }
-
-[contenders.release.target_overrides.linux-arm64]
-clean_cmd = "rm -rf bin-gpp-arm64"
-build_cmd = "([ -f third_party/llhttp/llhttp.c ] && [ -f third_party/simdjson/simdjson.cpp ] || sh ./fetch_deps.sh) && mkdir -p bin-gpp-arm64 deps-gpp-arm64 && ([ -f deps-gpp-arm64/llhttp.o ] || aarch64-linux-gnu-gcc -O3 -flto=auto -Ithird_party/llhttp -c third_party/llhttp/llhttp.c -o deps-gpp-arm64/llhttp.o) && ([ -f deps-gpp-arm64/api.o ] || aarch64-linux-gnu-gcc -O3 -flto=auto -Ithird_party/llhttp -c third_party/llhttp/api.c -o deps-gpp-arm64/api.o) && ([ -f deps-gpp-arm64/http.o ] || aarch64-linux-gnu-gcc -O3 -flto=auto -Ithird_party/llhttp -c third_party/llhttp/http.c -o deps-gpp-arm64/http.o) && ([ -f deps-gpp-arm64/simdjson.o ] || aarch64-linux-gnu-g++ -std=c++20 -O3 -flto=auto -fno-exceptions -Ithird_party/simdjson -c third_party/simdjson/simdjson.cpp -o deps-gpp-arm64/simdjson.o) && ([ -f deps-gpp-arm64/http_runtime.o ] || aarch64-linux-gnu-g++ -std=c++20 -O3 -flto=auto -fno-exceptions -pthread -Ithird_party/llhttp -Ithird_party/simdjson -c http_runtime.cpp -o deps-gpp-arm64/http_runtime.o) && { (aarch64-linux-gnu-g++ -std=c++20 -O3 -flto=auto -fno-exceptions -pthread server.cpp deps-gpp-arm64/http_runtime.o deps-gpp-arm64/simdjson.o deps-gpp-arm64/llhttp.o deps-gpp-arm64/api.o deps-gpp-arm64/http.o -o bin-gpp-arm64/math-server && aarch64-linux-gnu-strip bin-gpp-arm64/math-server) & p1=$!; (aarch64-linux-gnu-g++ -std=c++20 -O3 -flto=auto -fno-exceptions -pthread cli.cpp deps-gpp-arm64/http_runtime.o deps-gpp-arm64/simdjson.o deps-gpp-arm64/llhttp.o deps-gpp-arm64/api.o deps-gpp-arm64/http.o -o bin-gpp-arm64/math-cli && aarch64-linux-gnu-strip bin-gpp-arm64/math-cli) & p2=$!; wait $p1 && wait $p2; }"
-artifacts = { server = "bin-gpp-arm64/math-server", cli = "bin-gpp-arm64/math-cli" }
+clean_cmd = "rm -rf bin-filc"
+build_cmd = "([ -f third_party/llhttp/llhttp.c ] && [ -f third_party/simdjson/simdjson.cpp ] || sh ./fetch_deps.sh) && mkdir -p bin-filc deps-filc && ([ -f deps-filc/llhttp.o ] || filcc -O3 -ffunction-sections -fdata-sections -Ithird_party/llhttp -c third_party/llhttp/llhttp.c -o deps-filc/llhttp.o) && ([ -f deps-filc/api.o ] || filcc -O3 -ffunction-sections -fdata-sections -Ithird_party/llhttp -c third_party/llhttp/api.c -o deps-filc/api.o) && ([ -f deps-filc/http.o ] || filcc -O3 -ffunction-sections -fdata-sections -Ithird_party/llhttp -c third_party/llhttp/http.c -o deps-filc/http.o) && ([ -f deps-filc/simdjson.o ] || fil++ -std=c++20 -O3 -fno-exceptions -ffunction-sections -fdata-sections -Ithird_party/simdjson -c third_party/simdjson/simdjson.cpp -o deps-filc/simdjson.o) && ([ -f deps-filc/http_runtime.o ] || fil++ -std=c++20 -O3 -fno-exceptions -ffunction-sections -fdata-sections -pthread -Ithird_party/llhttp -Ithird_party/simdjson -c http_runtime.cpp -o deps-filc/http_runtime.o) && { (fil++ -std=c++20 -O3 -fno-exceptions -ffunction-sections -fdata-sections -pthread -Wl,--gc-sections -nostdlib++ server.cpp deps-filc/http_runtime.o deps-filc/simdjson.o deps-filc/llhttp.o deps-filc/api.o deps-filc/http.o \"$HOME/.filc/pizfix/lib/libc++.a\" \"$HOME/.filc/pizfix/lib/libc++abi.a\" -o bin-filc/math-server && strip bin-filc/math-server) & p1=$!; (fil++ -std=c++20 -O3 -fno-exceptions -ffunction-sections -fdata-sections -pthread -Wl,--gc-sections -nostdlib++ cli.cpp deps-filc/http_runtime.o deps-filc/simdjson.o deps-filc/llhttp.o deps-filc/api.o deps-filc/http.o \"$HOME/.filc/pizfix/lib/libc++.a\" \"$HOME/.filc/pizfix/lib/libc++abi.a\" -o bin-filc/math-cli && strip bin-filc/math-cli) & p2=$!; wait $p1 && wait $p2; }"
+artifacts = { server = "bin-filc/math-server", cli = "bin-filc/math-cli" }
 
 [contenders.dev]
-warmup_cmd = "mkdir -p bin-gpp deps-gpp && ([ -f deps-gpp/llhttp-dev.o ] || gcc -O0 -Ithird_party/llhttp -c third_party/llhttp/llhttp.c -o deps-gpp/llhttp-dev.o) && ([ -f deps-gpp/api-dev.o ] || gcc -O0 -Ithird_party/llhttp -c third_party/llhttp/api.c -o deps-gpp/api-dev.o) && ([ -f deps-gpp/http-dev.o ] || gcc -O0 -Ithird_party/llhttp -c third_party/llhttp/http.c -o deps-gpp/http-dev.o) && ([ -f deps-gpp/simdjson-dev.o ] || g++ -std=c++20 -O0 -fno-exceptions -Ithird_party/simdjson -c third_party/simdjson/simdjson.cpp -o deps-gpp/simdjson-dev.o) && ([ -f deps-gpp/http_runtime-dev.o ] || g++ -std=c++20 -O0 -fno-exceptions -pthread -Ithird_party/llhttp -Ithird_party/simdjson -c http_runtime.cpp -o deps-gpp/http_runtime-dev.o)"
+warmup_cmd = "mkdir -p bin-filc deps-filc && ([ -f deps-filc/llhttp-dev.o ] || filcc -O0 -Ithird_party/llhttp -c third_party/llhttp/llhttp.c -o deps-filc/llhttp-dev.o) && ([ -f deps-filc/api-dev.o ] || filcc -O0 -Ithird_party/llhttp -c third_party/llhttp/api.c -o deps-filc/api-dev.o) && ([ -f deps-filc/http-dev.o ] || filcc -O0 -Ithird_party/llhttp -c third_party/llhttp/http.c -o deps-filc/http-dev.o) && ([ -f deps-filc/simdjson-dev.o ] || fil++ -std=c++20 -O0 -fno-exceptions -Ithird_party/simdjson -c third_party/simdjson/simdjson.cpp -o deps-filc/simdjson-dev.o) && ([ -f deps-filc/http_runtime-dev.o ] || fil++ -std=c++20 -O0 -fno-exceptions -pthread -Ithird_party/llhttp -Ithird_party/simdjson -c http_runtime.cpp -o deps-filc/http_runtime-dev.o)"
 edit_file = "server.cpp"
 edit_marker = "// SERVER_EDIT_MARKER"
 edit_replacement = "seed ^= 0; // SERVER_EDIT_MARKER"
-build_cmd = "g++ -std=c++20 -O0 -fno-exceptions -pthread server.cpp deps-gpp/http_runtime-dev.o deps-gpp/simdjson-dev.o deps-gpp/llhttp-dev.o deps-gpp/api-dev.o deps-gpp/http-dev.o -o bin-gpp/math-server-dev"
+build_cmd = "fil++ -std=c++20 -O0 -fno-exceptions -pthread server.cpp deps-filc/http_runtime-dev.o deps-filc/simdjson-dev.o deps-filc/llhttp-dev.o deps-filc/api-dev.o deps-filc/http-dev.o -o bin-filc/math-server-dev"
 
 
 [[contenders]]

@@ -9,6 +9,7 @@ _.path = [
   "{{env.HOME}}/.cargo/bin",
   "{{env.HOME}}/.forge/bin",
   "{{env.HOME}}/.ftlc/bin",
+  "{{env.HOME}}/.filc/bin",
 ]
 BLOOD_CC = "/usr/bin/clang"
 
