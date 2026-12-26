@@ -2,67 +2,54 @@
 
 > *Toolchains enter, one binary leaves.*
 
-A practical, reproducible arena for comparing modern systems languages and compilers on the metrics that actually matter when building high-performance services in the AI-coding era.
+A generic, reproducible multi-challenge and multi-target benchmark arena for comparing modern systems languages and compilers on the metrics that matter in the AI-coding era.
 
-## The Rubric
-
-Every contender implements the **exact same** two-part program:
-1. **`math-server`** — an HTTP/1.1 JSON server (`GET /health`, `POST /compute`) running a pure, deterministic, wrapping 64-bit SplitMix64 mixing loop (`compute(seed, iterations) -> u64`) with zero I/O or heap allocations in the math core.
-2. **`math-cli`** — a concurrent HTTP/1.1 load-generator CLI that blasts requests at `math-server`, verifies every single response matches the expected bit-for-bit `u64`, and reports throughput and p50/p99 latency.
-
-Contenders are evaluated on:
-- **Release binary size** (stripped, optimized release builds — measured in `MB`)
-- **Dev incremental build speed** (1-line edit inside the HTTP server handler → rebuild — measured in `ms`; dev builds may use a separate fast-iteration config from release builds)
-- **Runtime speed & memory** (concurrency-bound tiny requests, math-bound heavy requests, client CLI throughput, and peak RSS)
-- **Safety & AI-era guardrails** (memory safety, zero `unsafe` syntax in app code, effect/I/O isolation on the math core, and how well the compiler/test harness protects a codebase when weaker AI models add features)
+See [`RUBRIC.md`](RUBRIC.md) for the frozen scoring rubric, standardized units, safety & AI-era guardrails, and instructions for plugging in new challenges, languages/compilers, and architecture targets (`linux-x64`, `linux-arm64`, `wasm32`).
 
 ## Repository Layout
 
 ```text
 lang-thunderdome/
-├── mise.toml      # Tool pins + unified build/test/bench tasks
-├── go/            # Go baseline
-├── rust/          # Rust workspace (core-math #![no_std], server, cli) — LLVM & Forge targets
-├── blood/         # Blood (multi-worker server, multi-task CLI, empty-needs pure math)
-├── cpp/           # C++20 reference ceiling — g++ & ftlc targets (unsafe baseline)
-└── bench/         # Standardized benchmark & e2e verification runner
+├── RUBRIC.md              # Frozen scoring rubric, units, safety guardrails & extension guide
+├── mise.toml              # Tool pins + generic build/test/bench tasks
+├── harness/
+│   ├── thunderdome.py     # Generic multi-challenge, multi-target CLI runner
+│   └── workloads/         # Pluggable runtime workload drivers (e.g. http_math.py)
+├── challenges/
+│   └── 01-http-math/      # Challenge 01: SPEC.md, challenge.toml, and contender implementations
+└── results/               # Machine-readable JSON snapshots + rendered Markdown tables
 ```
 
 ## Quick Start
 
-Requires [`mise`](https://mise.jdx.dev/) plus the language toolchains you want to run (`go`, `rustup`, `forge`, `blood`, `g++`, `ftlc`).
+Requires [`mise`](https://mise.jdx.dev/), Python 3.11+, and whichever contender toolchains you want to benchmark.
 
 ```sh
 mise trust && mise install
 
-# Build all release binaries
-mise run build:go
-mise run build:rust:llvm
-mise run build:rust:forge
-mise run build:blood
-mise run build:cpp:gpp
-mise run build:cpp:ftlc
+# List available challenges
+mise run list
 
-# Run unit tests
-mise run test:go
-mise run test:rust
-mise run test:blood
+# Build release binaries for a challenge
+mise run build 01-http-math
 
-# Run the full standardized benchmark suite
-mise run bench
+# Run unit tests across contenders
+mise run test 01-http-math
+
+# Run the full standardized benchmark suite (median of 3 runs)
+mise run bench 01-http-math
+
+# Filter contenders or target another architecture
+mise run build 01-http-math -- --target linux-arm64
+mise run bench 01-http-math -- --only go,rust-llvm
 ```
 
-## Snapshot Results (`x86_64` Linux, 24-core WSL2)
+## Challenges
 
-| Target | `math-server` (rel) | `math-cli` (rel) | Dev 1-line inc | Peak RSS | Conc req/s | Math req/s | CLI req/s |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Go 1.27** | 6.41 MB | 6.47 MB | 349 ms | 17.44 MB | 34,514 | 16,206 | 17,258 |
-| **Rust (LLVM)** | 0.78 MB | 0.82 MB | 433 ms | 5.13 MB | 59,300 | 20,885 | 59,416 |
-| **Rust (Forge)** | 0.79 MB | 0.84 MB | 450 ms | 5.16 MB | 63,662 | 17,560 | 61,874 |
-| **Blood 0.0.23** | 1.35 MB | 2.23 MB | 1,066 ms *(check: 38 ms)* | 5.46 MB | 21,737 | 15,521 | 42,610 |
-| **C++ (`g++`)** | 0.02 MB | 0.03 MB | 485 ms | 4.34 MB | 58,955 | 20,671 | 59,027 |
-| **C++ (`ftlc`)** | 0.06 MB | 0.09 MB | 31 ms | 0.81 MB | 58,839 | 22,428 | 57,007 |
+| Challenge | Description | Spec | Latest Snapshot |
+| :--- | :--- | :--- | :--- |
+| `01-http-math` | HTTP/1.1 JSON math server + concurrent load-generator CLI | [`SPEC.md`](challenges/01-http-math/SPEC.md) | [`01-http-math-linux-x64.md`](results/01-http-math-linux-x64.md) |
 
-*Notes:*
-- *All implementations verify bit-for-bit identical `u64` outputs (`7122793472974641328` at 100 iters; `9935159468188454269` at 100k iters).*
-- *C++ (`g++` / `ftlc`) is included as a raw speed/size/build-time reference ceiling; it does not satisfy the memory-safety rubric.*
+## Extending the Arena
+
+Adding a new challenge (such as `02-grpc-stream`, `03-wasm-transform`, or `04-scale-rebuild`), a new compiler/language contender, or a new target architecture requires **zero rewrites** to the core harness — declare it in `challenges/<id>/challenge.toml` (and add a workload driver in `harness/workloads/` only if introducing a new benchmark pattern). See [`RUBRIC.md`](RUBRIC.md#5-plugging-in-new-challenges-contenders-and-targets) for details.

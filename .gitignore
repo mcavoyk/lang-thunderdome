@@ -1,10 +1,20 @@
-# Build outputs
-go/bin/
-rust/target/
-rust/target-*/
-blood/bin/
-blood/.blood/
-cpp/bin-*/
+# Build outputs across all challenges
+challenges/*/go/bin/
+challenges/*/go/bin-*/
+challenges/*/rust/target/
+challenges/*/rust/target-*/
+challenges/*/blood/bin/
+challenges/*/blood/bin-*/
+challenges/*/blood/.blood/
+challenges/*/cpp/bin-*/
+challenges/*/*/bin/
+challenges/*/*/bin-*/
+challenges/*/*/target/
+challenges/*/*/target-*/
+
+# Python cache
+__pycache__/
+*.pyc
 
 # Benchmark scratch files
 *.bak
