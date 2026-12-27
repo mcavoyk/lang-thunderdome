@@ -115,6 +115,30 @@ def filter_contenders(
     return selected
 
 
+def without_failed(contenders: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Drop the contenders the manifest marks as `failed`, which are never built or run."""
+    for c in contenders:
+        if c.get("failed"):
+            print(f"[skip] {c['name']} ({c['id']}) is marked as failed: {c['failed']}")
+    return [c for c in contenders if not c.get("failed")]
+
+
+def failed_record(contender: dict[str, Any]) -> dict[str, Any]:
+    """The result row of a contender that could not be made to work: a reason, no measurements."""
+    return {
+        "id": contender["id"],
+        "name": contender["name"],
+        "language": contender["language"],
+        "safe": bool(contender.get("safe", True)),
+        "failed": contender["failed"],
+        "clean_build_s": None,
+        "artifacts": {},
+        "dev": None,
+        "runtime": None,
+        "notes": contender.get("notes") or {},
+    }
+
+
 def time_incremental_edit(
     work_dir: Path,
     edit_file: Path,
@@ -178,7 +202,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     apply_cpu_limit(args.cpus)
     cdir, cfg = load_challenge(args.challenge)
     target = args.target or detect_host_target()
-    contenders = filter_contenders(cfg, args.only, target)
+    contenders = without_failed(filter_contenders(cfg, args.only, target))
     env = build_env()
     maybe_prepare_challenge(cdir, cfg, env)
 
@@ -203,7 +227,7 @@ def cmd_build(args: argparse.Namespace) -> int:
 def cmd_test(args: argparse.Namespace) -> int:
     apply_cpu_limit(args.cpus)
     cdir, cfg = load_challenge(args.challenge)
-    contenders = filter_contenders(cfg, args.only)
+    contenders = without_failed(filter_contenders(cfg, args.only))
     env = build_env()
     maybe_prepare_challenge(cdir, cfg, env)
     # Optional: a workload can also test each contender's release binary.
@@ -454,7 +478,9 @@ def cmd_bench(args: argparse.Namespace) -> int:
         base = snapshots.merge_base(RESULTS_DIR, name, run_info, supported_ids, selected_ids)
         reference = ch.get("reference_contender")
         if reference and reference not in selected_ids:
-            if reference in supported_ids:
+            if any(c["id"] == reference and c.get("failed") for c in supported):
+                print(f"[drift] reference contender '{reference}' is marked as failed; no drift check")
+            elif reference in supported_ids:
                 reference_id = reference
                 contenders = [c for c in supported if c["id"] in [*selected_ids, reference]]
                 print(f"[drift] also measuring reference contender '{reference}'")
@@ -469,7 +495,10 @@ def cmd_bench(args: argparse.Namespace) -> int:
     commit, dirty = git_state()
     versions = {c["id"]: toolchain_version(c, cdir / c["dir"], env) for c in contenders}
 
-    records = measure(args, cdir, cfg, contenders, target, cross_compiled, runs, env)
+    working = without_failed(contenders)
+    measured = measure(args, cdir, cfg, working, target, cross_compiled, runs, env) if working else []
+    by_id = {record["id"]: record for record in measured}
+    records = [by_id.get(c["id"]) or failed_record(c) for c in contenders]
 
     timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     for record in records:

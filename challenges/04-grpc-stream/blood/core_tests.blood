@@ -1,0 +1,32 @@
+namespace app.core
+
+// Published SplitMix64 output for seed 0, and an FNV-1a test vector.
+test "hashes" {
+    assert mix(0) == 0xE220A8397B1DCDAF
+    assert fnv(FNV0, "foobar") == 0x85944171F73967E8
+}
+
+test "cart totals" {
+    let cart = Cart.new()
+    cart.add_line(3, 1999)?
+    cart.add_line(1, 501)?
+    cart.percent_off(1000)?
+    cart.amount_off(849)?
+    // 6498 - 649 = 5849; - 849 = 5000; 7.25% tax = 362.5, rounded down.
+    assert cart.totals("CA") == Totals { subtotal: 6498, discount: 1498, tax: 362, total: 5362 }
+    assert (try cart.add_line(0, 1)) == .Err(.Invalid)
+}
+
+test "price changes" {
+    assert reprice(999, -250)? == 974
+    assert (try reprice(974, 10_001)) == .Err(.Invalid)
+}
+
+test "stock levels" {
+    let stock = Stock.new()
+    let level = stock.apply(0, 15, 9)?
+    assert level.on_hand == 9 && level.low
+    assert (try stock.apply(2, 0, 1)) == .Err(.Invalid)
+    assert (try stock.apply(1, 16, 1)) == .Err(.Invalid)
+    assert (try stock.apply(1, 15, -10)) == .Err(.Precondition)
+}

@@ -1,0 +1,208 @@
+Changes that let both compilers build and run protobuf 3.21.12. None changes what the code does, and
+both C++ contenders use the patched source.
+
+ftlc 0.4.22 can't
+- parse `&Class::member<T>(...)`;
+- see an overload that is only declared in an unnamed namespace next to a `using` declaration;
+- use a member specialization that is declared in a header and defined elsewhere.
+
+Fil-C needs a pointer to stay a pointer: `InternalMetadata` and `TaggedStringPtr` turned one into an
+integer and back to hold flags in its low bits.
+
+--- a/src/google/protobuf/arenastring.h
++++ b/src/google/protobuf/arenastring.h
+@@ -171,7 +171,7 @@
+     auto allocated = as_int() ^ kAllocated;
+     if (allocated & kMask) return nullptr;
+ 
+-    auto ptr = reinterpret_cast<std::string*>(allocated);
++    auto ptr = Get();
+     PROTOBUF_ASSUME(ptr != nullptr);
+     return ptr;
+   }
+@@ -187,7 +187,8 @@
+ 
+   // Returns the contained string pointer.
+   inline std::string* Get() const {
+-    return reinterpret_cast<std::string*>(as_int() & ~kMask);
++    return reinterpret_cast<std::string*>(static_cast<char*>(ptr_) -
++                                          (as_int() & kMask));
+   }
+ 
+   // Returns true if the contained pointer is null, indicating some error.
+@@ -203,7 +204,7 @@
+   inline std::string* TagAs(Type type, std::string* p) {
+     GOOGLE_DCHECK(p != nullptr);
+     assert_aligned(p);
+-    ptr_ = reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(p) | type);
++    ptr_ = reinterpret_cast<char*>(p) + type;
+     return p;
+   }
+ 
+--- a/src/google/protobuf/generated_message_reflection.cc
++++ b/src/google/protobuf/generated_message_reflection.cc
+@@ -2422,7 +2422,7 @@
+ }
+ 
+ bool Reflection::SupportsUnknownEnumValues() const {
+-  return CreateUnknownEnumValues(descriptor_->file());
++  return descriptor_->file()->syntax() == FileDescriptor::SYNTAX_PROTO3;
+ }
+ 
+ // ===================================================================
+--- a/src/google/protobuf/generated_message_tctable_lite.cc
++++ b/src/google/protobuf/generated_message_tctable_lite.cc
+@@ -1267,7 +1267,7 @@
+   if (has_idx < 32) {
+     hasbits |= uint64_t{1} << has_idx;
+   } else {
+-    auto* hasblocks = &TcParser::RefAt<uint32_t>(msg, table->has_bits_offset);
++    auto* hasblocks = &(TcParser::RefAt<uint32_t>(msg, table->has_bits_offset));
+ #if defined(__x86_64__) && defined(__GNUC__)
+     asm("bts %1, %0\n" : "+m"(*hasblocks) : "r"(has_idx));
+ #else
+@@ -1289,7 +1289,7 @@
+   uint32_t oneof_case_offset = table->field_aux(0u)->offset;
+   // The _oneof_case_ array index is stored in the has-bit index.
+   uint32_t* oneof_case =
+-      &TcParser::RefAt<uint32_t>(msg, oneof_case_offset) + entry.has_idx;
++      &(TcParser::RefAt<uint32_t>(msg, oneof_case_offset)) + entry.has_idx;
+   uint32_t current_case = *oneof_case;
+   *oneof_case = field_num;
+ 
+--- a/src/google/protobuf/message.cc
++++ b/src/google/protobuf/message.cc
+@@ -375,27 +375,6 @@
+ }
+ 
+ namespace internal {
+-template <>
+-#if defined(_MSC_VER) && (_MSC_VER >= 1800)
+-// Note: force noinline to workaround MSVC compiler bug with /Zc:inline, issue
+-// #240
+-PROTOBUF_NOINLINE
+-#endif
+-    Message*
+-    GenericTypeHandler<Message>::NewFromPrototype(const Message* prototype,
+-                                                  Arena* arena) {
+-  return prototype->New(arena);
+-}
+-template <>
+-#if defined(_MSC_VER) && (_MSC_VER >= 1800)
+-// Note: force noinline to workaround MSVC compiler bug with /Zc:inline, issue
+-// #240
+-PROTOBUF_NOINLINE
+-#endif
+-    Arena*
+-    GenericTypeHandler<Message>::GetOwningArena(Message* value) {
+-  return value->GetOwningArena();
+-}
+ }  // namespace internal
+ 
+ }  // namespace protobuf
+--- a/src/google/protobuf/message.h
++++ b/src/google/protobuf/message.h
+@@ -1489,6 +1489,18 @@
+   return internal::GetConstRefAtOffset<Type>(message,
+                                              schema_.GetFieldOffset(field));
+ }
++namespace internal {
++template <>
++inline Message* GenericTypeHandler<Message>::NewFromPrototype(
++    const Message* prototype, Arena* arena) {
++  return prototype->New(arena);
++}
++template <>
++inline Arena* GenericTypeHandler<Message>::GetOwningArena(Message* value) {
++  return value->GetOwningArena();
++}
++}  // namespace internal
++
+ }  // namespace protobuf
+ }  // namespace google
+ 
+--- a/src/google/protobuf/metadata_lite.h
++++ b/src/google/protobuf/metadata_lite.h
+@@ -62,15 +62,14 @@
+ // allocation and bit 1 == 1 to indicate heap allocation.
+ class PROTOBUF_EXPORT InternalMetadata {
+  public:
+-  constexpr InternalMetadata() : ptr_(0) {}
++  constexpr InternalMetadata() : ptr_(nullptr) {}
+   explicit InternalMetadata(Arena* arena, bool is_message_owned = false) {
+     SetArena(arena, is_message_owned);
+   }
+ 
+   void SetArena(Arena* arena, bool is_message_owned) {
+-    ptr_ = is_message_owned
+-               ? reinterpret_cast<intptr_t>(arena) | kMessageOwnedArenaTagMask
+-               : reinterpret_cast<intptr_t>(arena);
++    ptr_ = reinterpret_cast<char*>(arena);
++    if (is_message_owned) ptr_ += kMessageOwnedArenaTagMask;
+     GOOGLE_DCHECK(!is_message_owned || arena != nullptr);
+   }
+ 
+@@ -188,26 +187,27 @@
+   }
+ 
+  private:
+-  intptr_t ptr_;
++  char* ptr_;
++
++  intptr_t bits() const { return reinterpret_cast<intptr_t>(ptr_); }
+ 
+   // Tagged pointer implementation.
+   static constexpr intptr_t kUnknownFieldsTagMask = 1;
+   static constexpr intptr_t kMessageOwnedArenaTagMask = 2;
+   static constexpr intptr_t kPtrTagMask =
+       kUnknownFieldsTagMask | kMessageOwnedArenaTagMask;
+-  static constexpr intptr_t kPtrValueMask = ~kPtrTagMask;
+ 
+   // Accessors for pointer tag and pointer value.
+   PROTOBUF_ALWAYS_INLINE bool HasUnknownFieldsTag() const {
+-    return ptr_ & kUnknownFieldsTagMask;
++    return bits() & kUnknownFieldsTagMask;
+   }
+   PROTOBUF_ALWAYS_INLINE bool HasMessageOwnedArenaTag() const {
+-    return ptr_ & kMessageOwnedArenaTagMask;
++    return bits() & kMessageOwnedArenaTagMask;
+   }
+ 
+   template <typename U>
+   U* PtrValue() const {
+-    return reinterpret_cast<U*>(ptr_ & kPtrValueMask);
++    return reinterpret_cast<U*>(ptr_ - (bits() & kPtrTagMask));
+   }
+ 
+   // If ptr_'s tag is kTagContainer, it points to an instance of this struct.
+@@ -226,12 +226,12 @@
+       // Subtle: we want to preserve the message-owned arena flag, while at the
+       // same time replacing the pointer to Container<T> with a pointer to the
+       // arena.
+-      intptr_t message_owned_arena_tag = ptr_ & kMessageOwnedArenaTagMask;
+-      ptr_ = reinterpret_cast<intptr_t>(a) | message_owned_arena_tag;
++      intptr_t message_owned_arena_tag = bits() & kMessageOwnedArenaTagMask;
++      ptr_ = reinterpret_cast<char*>(a) + message_owned_arena_tag;
+       return a;
+     } else {
+       delete PtrValue<Container<T>>();
+-      ptr_ = 0;
++      ptr_ = nullptr;
+       return nullptr;
+     }
+   }
+@@ -240,11 +240,11 @@
+   PROTOBUF_NOINLINE T* mutable_unknown_fields_slow() {
+     Arena* my_arena = arena();
+     Container<T>* container = Arena::Create<Container<T>>(my_arena);
+-    intptr_t message_owned_arena_tag = ptr_ & kMessageOwnedArenaTagMask;
++    intptr_t message_owned_arena_tag = bits() & kMessageOwnedArenaTagMask;
+     // Two-step assignment works around a bug in clang's static analyzer:
+     // https://bugs.llvm.org/show_bug.cgi?id=34198.
+-    ptr_ = reinterpret_cast<intptr_t>(container);
+-    ptr_ |= kUnknownFieldsTagMask | message_owned_arena_tag;
++    ptr_ = reinterpret_cast<char*>(container);
++    ptr_ += kUnknownFieldsTagMask | message_owned_arena_tag;
+     container->arena = my_arena;
+     return &(container->unknown_fields);
+   }

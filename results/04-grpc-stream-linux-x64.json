@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp_utc": "2026-12-27T20:06:13Z",
+  "timestamp_utc": "2026-12-27T22:49:22Z",
   "challenge": {
     "id": "04-grpc-stream",
     "name": "gRPC Server over HTTP/2",
@@ -89,7 +89,7 @@
       "name": "Go 1.27",
       "language": "go",
       "safe": true,
-      "clean_build_s": 0.59,
+      "clean_build_s": 0.58,
       "artifacts": {
         "app": {
           "path": "challenges/04-grpc-stream/go/bin/shop-server",
@@ -98,260 +98,260 @@
         }
       },
       "dev": {
-        "incremental_ms": 567,
+        "incremental_ms": 572,
         "check_ms": null
       },
       "runtime": {
         "loads": {
           "simple": {
-            "rate": 129936.9,
-            "p50_us": 1824,
-            "p99_us": 4291,
-            "p999_us": 6796,
-            "elapsed_s": 6.165,
-            "full_load_s": 6.016,
-            "server_cpus_used": 1.87,
-            "client_load": 0.158,
-            "peak_rss_mb": 20.54,
+            "rate": 123789.3,
+            "p50_us": 1907,
+            "p99_us": 4650,
+            "p999_us": 7866,
+            "elapsed_s": 6.461,
+            "full_load_s": 6.306,
+            "server_cpus_used": 1.86,
+            "client_load": 0.155,
+            "peak_rss_mb": 20.74,
             "runs": [
               {
-                "rate": 128186.9,
-                "p50_us": 1850,
-                "p99_us": 4255,
-                "p999_us": 7021,
-                "elapsed_s": 6.245,
-                "full_load_s": 6.115,
+                "rate": 117290.1,
+                "p50_us": 2011,
+                "p99_us": 4876,
+                "p999_us": 8171,
+                "elapsed_s": 6.812,
+                "full_load_s": 6.692,
                 "server_cpus_used": 1.87,
+                "client_load": 0.153
+              },
+              {
+                "rate": 128250.7,
+                "p50_us": 1832,
+                "p99_us": 4634,
+                "p999_us": 7709,
+                "elapsed_s": 6.248,
+                "full_load_s": 6.148,
+                "server_cpus_used": 1.85,
                 "client_load": 0.158
               },
               {
-                "rate": 130530.1,
-                "p50_us": 1811,
-                "p99_us": 4332,
-                "p999_us": 7024,
-                "elapsed_s": 6.138,
-                "full_load_s": 5.964,
+                "rate": 123789.3,
+                "p50_us": 1907,
+                "p99_us": 4650,
+                "p999_us": 7866,
+                "elapsed_s": 6.461,
+                "full_load_s": 6.346,
                 "server_cpus_used": 1.86,
-                "client_load": 0.162
+                "client_load": 0.155
               },
               {
-                "rate": 129936.9,
-                "p50_us": 1824,
-                "p99_us": 4291,
-                "p999_us": 6796,
-                "elapsed_s": 6.165,
-                "full_load_s": 6.016,
-                "server_cpus_used": 1.87,
-                "client_load": 0.158
+                "rate": 123041.3,
+                "p50_us": 1907,
+                "p99_us": 4725,
+                "p999_us": 7985,
+                "elapsed_s": 6.514,
+                "full_load_s": 6.306,
+                "server_cpus_used": 1.86,
+                "client_load": 0.154
               },
               {
-                "rate": 127364.8,
-                "p50_us": 1857,
-                "p99_us": 4456,
-                "p999_us": 6637,
-                "elapsed_s": 6.279,
-                "full_load_s": 6.177,
+                "rate": 124337.8,
+                "p50_us": 1890,
+                "p99_us": 4598,
+                "p999_us": 6862,
+                "elapsed_s": 6.43,
+                "full_load_s": 6.221,
                 "server_cpus_used": 1.87,
-                "client_load": 0.158
-              },
-              {
-                "rate": 131848.0,
-                "p50_us": 1792,
-                "p99_us": 4177,
-                "p999_us": 6475,
-                "elapsed_s": 6.07,
-                "full_load_s": 5.899,
-                "server_cpus_used": 1.87,
-                "client_load": 0.167
+                "client_load": 0.156
               }
             ]
           },
           "stream": {
-            "rate": 974029.1,
-            "p50_us": 162826,
-            "p99_us": 194360,
-            "p999_us": 243903,
-            "elapsed_s": 12.859,
-            "full_load_s": 11.965,
-            "server_cpus_used": 1.93,
-            "client_load": 0.088,
-            "peak_rss_mb": 67.93,
+            "rate": 970545.3,
+            "p50_us": 163237,
+            "p99_us": 198061,
+            "p999_us": 230556,
+            "elapsed_s": 12.835,
+            "full_load_s": 12.409,
+            "server_cpus_used": 1.91,
+            "client_load": 0.09,
+            "peak_rss_mb": 72.6,
             "runs": [
               {
-                "rate": 968273.5,
-                "p50_us": 163642,
-                "p99_us": 198022,
-                "p999_us": 254244,
-                "elapsed_s": 12.859,
-                "full_load_s": 11.838,
-                "server_cpus_used": 1.93,
-                "client_load": 0.088
-              },
-              {
-                "rate": 934410.5,
-                "p50_us": 169557,
-                "p99_us": 211317,
-                "p999_us": 243903,
-                "elapsed_s": 13.416,
-                "full_load_s": 12.396,
-                "server_cpus_used": 1.93,
-                "client_load": 0.085
-              },
-              {
-                "rate": 974029.1,
-                "p50_us": 162826,
-                "p99_us": 194360,
-                "p999_us": 248277,
-                "elapsed_s": 12.861,
-                "full_load_s": 11.909,
-                "server_cpus_used": 1.93,
-                "client_load": 0.087
-              },
-              {
-                "rate": 993237.7,
-                "p50_us": 159311,
-                "p99_us": 191080,
-                "p999_us": 229284,
-                "elapsed_s": 12.544,
-                "full_load_s": 12.119,
-                "server_cpus_used": 1.92,
+                "rate": 963809.5,
+                "p50_us": 164205,
+                "p99_us": 197972,
+                "p999_us": 230556,
+                "elapsed_s": 12.957,
+                "full_load_s": 12.15,
+                "server_cpus_used": 1.91,
                 "client_load": 0.091
               },
               {
-                "rate": 1008529.3,
-                "p50_us": 157253,
-                "p99_us": 186189,
-                "p999_us": 233577,
-                "elapsed_s": 12.36,
-                "full_load_s": 11.965,
+                "rate": 974912.3,
+                "p50_us": 162372,
+                "p99_us": 196745,
+                "p999_us": 225755,
+                "elapsed_s": 12.783,
+                "full_load_s": 12.409,
+                "server_cpus_used": 1.9,
+                "client_load": 0.091
+              },
+              {
+                "rate": 947193.1,
+                "p50_us": 165926,
+                "p99_us": 217020,
+                "p999_us": 267239,
+                "elapsed_s": 13.159,
+                "full_load_s": 12.64,
+                "server_cpus_used": 1.9,
+                "client_load": 0.088
+              },
+              {
+                "rate": 970545.3,
+                "p50_us": 163237,
+                "p99_us": 202535,
+                "p999_us": 227364,
+                "elapsed_s": 12.835,
+                "full_load_s": 12.511,
                 "server_cpus_used": 1.91,
-                "client_load": 0.095
+                "client_load": 0.09
+              },
+              {
+                "rate": 972872.0,
+                "p50_us": 162598,
+                "p99_us": 198061,
+                "p999_us": 239460,
+                "elapsed_s": 12.824,
+                "full_load_s": 12.152,
+                "server_cpus_used": 1.91,
+                "client_load": 0.09
               }
             ]
           },
           "large16": {
-            "rate": 4001.9,
-            "p50_us": 6968,
-            "p99_us": 23214,
-            "p999_us": 31398,
-            "elapsed_s": 4.992,
-            "full_load_s": 4.774,
-            "server_cpus_used": 1.77,
+            "rate": 3814.1,
+            "p50_us": 7449,
+            "p99_us": 24437,
+            "p999_us": 33369,
+            "elapsed_s": 5.228,
+            "full_load_s": 5.042,
+            "server_cpus_used": 1.79,
             "client_load": 0.052,
-            "peak_rss_mb": 21.36,
+            "peak_rss_mb": 22.11,
             "runs": [
               {
-                "rate": 4127.6,
-                "p50_us": 6920,
-                "p99_us": 22745,
-                "p999_us": 30259,
-                "elapsed_s": 4.84,
-                "full_load_s": 4.642,
-                "server_cpus_used": 1.79,
-                "client_load": 0.054
+                "rate": 3949.2,
+                "p50_us": 7216,
+                "p99_us": 23621,
+                "p999_us": 32794,
+                "elapsed_s": 5.061,
+                "full_load_s": 4.972,
+                "server_cpus_used": 1.8,
+                "client_load": 0.052
               },
               {
-                "rate": 4107.1,
-                "p50_us": 6907,
-                "p99_us": 22940,
-                "p999_us": 30967,
-                "elapsed_s": 4.858,
-                "full_load_s": 4.743,
-                "server_cpus_used": 1.79,
-                "client_load": 0.054
+                "rate": 3814.1,
+                "p50_us": 7449,
+                "p99_us": 24437,
+                "p999_us": 33496,
+                "elapsed_s": 5.228,
+                "full_load_s": 5.042,
+                "server_cpus_used": 1.8,
+                "client_load": 0.052
               },
               {
-                "rate": 4001.9,
-                "p50_us": 7110,
-                "p99_us": 23214,
-                "p999_us": 31398,
-                "elapsed_s": 4.992,
-                "full_load_s": 4.774,
-                "server_cpus_used": 1.77,
+                "rate": 3741.7,
+                "p50_us": 7553,
+                "p99_us": 24726,
+                "p999_us": 34349,
+                "elapsed_s": 5.324,
+                "full_load_s": 5.208,
+                "server_cpus_used": 1.78,
                 "client_load": 0.051
               },
               {
-                "rate": 3999.7,
-                "p50_us": 6968,
-                "p99_us": 24022,
-                "p999_us": 32141,
-                "elapsed_s": 4.994,
-                "full_load_s": 4.855,
-                "server_cpus_used": 1.77,
-                "client_load": 0.052
+                "rate": 3743.1,
+                "p50_us": 7481,
+                "p99_us": 25222,
+                "p999_us": 33369,
+                "elapsed_s": 5.328,
+                "full_load_s": 5.154,
+                "server_cpus_used": 1.79,
+                "client_load": 0.051
               },
               {
-                "rate": 3976.1,
-                "p50_us": 6976,
-                "p99_us": 23915,
-                "p999_us": 34639,
-                "elapsed_s": 5.02,
-                "full_load_s": 4.876,
-                "server_cpus_used": 1.77,
-                "client_load": 0.052
+                "rate": 3925.2,
+                "p50_us": 7192,
+                "p99_us": 24057,
+                "p999_us": 32452,
+                "elapsed_s": 5.086,
+                "full_load_s": 4.794,
+                "server_cpus_used": 1.78,
+                "client_load": 0.053
               }
             ]
           },
           "large256": {
-            "rate": 429.5,
-            "p50_us": 71561,
-            "p99_us": 160728,
-            "p999_us": 202062,
-            "elapsed_s": 11.62,
-            "full_load_s": 11.066,
+            "rate": 415.8,
+            "p50_us": 73458,
+            "p99_us": 168365,
+            "p999_us": 217745,
+            "elapsed_s": 12.003,
+            "full_load_s": 11.737,
             "server_cpus_used": 1.96,
             "client_load": 0.025,
-            "peak_rss_mb": 92.36,
+            "peak_rss_mb": 92.25,
             "runs": [
               {
-                "rate": 431.9,
-                "p50_us": 70812,
-                "p99_us": 155588,
-                "p999_us": 196591,
-                "elapsed_s": 11.583,
-                "full_load_s": 11.066,
-                "server_cpus_used": 1.96,
-                "client_load": 0.026
-              },
-              {
-                "rate": 429.5,
-                "p50_us": 71561,
-                "p99_us": 157562,
-                "p999_us": 185434,
-                "elapsed_s": 11.62,
-                "full_load_s": 11.091,
+                "rate": 419.9,
+                "p50_us": 73458,
+                "p99_us": 164192,
+                "p999_us": 194364,
+                "elapsed_s": 11.917,
+                "full_load_s": 11.311,
                 "server_cpus_used": 1.96,
                 "client_load": 0.025
               },
               {
-                "rate": 434.8,
-                "p50_us": 70989,
-                "p99_us": 161174,
-                "p999_us": 202062,
-                "elapsed_s": 11.498,
-                "full_load_s": 10.93,
+                "rate": 418.9,
+                "p50_us": 73023,
+                "p99_us": 162083,
+                "p999_us": 221889,
+                "elapsed_s": 11.932,
+                "full_load_s": 11.507,
                 "server_cpus_used": 1.96,
-                "client_load": 0.026
-              },
-              {
-                "rate": 423.3,
-                "p50_us": 72687,
-                "p99_us": 160728,
-                "p999_us": 207807,
-                "elapsed_s": 11.781,
-                "full_load_s": 10.983,
-                "server_cpus_used": 1.95,
                 "client_load": 0.025
               },
               {
-                "rate": 423.3,
-                "p50_us": 72059,
-                "p99_us": 160803,
-                "p999_us": 214672,
-                "elapsed_s": 11.805,
-                "full_load_s": 11.284,
-                "server_cpus_used": 1.95,
+                "rate": 399.5,
+                "p50_us": 76665,
+                "p99_us": 177280,
+                "p999_us": 217745,
+                "elapsed_s": 12.499,
+                "full_load_s": 12.004,
+                "server_cpus_used": 1.96,
+                "client_load": 0.024
+              },
+              {
+                "rate": 401.7,
+                "p50_us": 76116,
+                "p99_us": 176219,
+                "p999_us": 229880,
+                "elapsed_s": 12.41,
+                "full_load_s": 11.879,
+                "server_cpus_used": 1.96,
                 "client_load": 0.025
+              },
+              {
+                "rate": 415.8,
+                "p50_us": 73260,
+                "p99_us": 168365,
+                "p999_us": 197465,
+                "elapsed_s": 12.003,
+                "full_load_s": 11.737,
+                "server_cpus_used": 1.96,
+                "client_load": 0.024
               }
             ]
           }
@@ -360,9 +360,9 @@
       "notes": {
         "library": "grpc-go 1.86.0, protobuf-go 1.36.12"
       },
-      "measured_at_utc": "2026-12-27T20:06:13Z",
+      "measured_at_utc": "2026-12-27T22:49:22Z",
       "toolchain_version": "go version go1.27.4 linux/amd64",
-      "git_commit": "6b79f8adef744bdb441aa4214fbaf86e7c43cb05",
+      "git_commit": "c3c0df5e3240574713dbfe27d0bd6eef15302ff9",
       "git_dirty": false
     },
     {
@@ -370,7 +370,7 @@
       "name": "Rust (LLVM)",
       "language": "rust",
       "safe": true,
-      "clean_build_s": 6.93,
+      "clean_build_s": 7.73,
       "artifacts": {
         "app": {
           "path": "challenges/04-grpc-stream/rust/target-llvm/release/shop-server",
@@ -379,260 +379,260 @@
         }
       },
       "dev": {
-        "incremental_ms": 458,
+        "incremental_ms": 465,
         "check_ms": null
       },
       "runtime": {
         "loads": {
           "simple": {
-            "rate": 137710.6,
-            "p50_us": 1730,
-            "p99_us": 3874,
-            "p999_us": 4662,
-            "elapsed_s": 5.804,
-            "full_load_s": 5.683,
-            "server_cpus_used": 1.89,
-            "client_load": 0.307,
-            "peak_rss_mb": 7.44,
+            "rate": 121528.9,
+            "p50_us": 1973,
+            "p99_us": 4445,
+            "p999_us": 5418,
+            "elapsed_s": 6.597,
+            "full_load_s": 6.42,
+            "server_cpus_used": 1.9,
+            "client_load": 0.302,
+            "peak_rss_mb": 7.54,
             "runs": [
               {
-                "rate": 120532.4,
-                "p50_us": 2016,
-                "p99_us": 4344,
-                "p999_us": 5155,
-                "elapsed_s": 6.636,
-                "full_load_s": 6.475,
-                "server_cpus_used": 1.88,
-                "client_load": 0.27
-              },
-              {
-                "rate": 145943.4,
-                "p50_us": 1629,
-                "p99_us": 3654,
-                "p999_us": 4341,
-                "elapsed_s": 5.495,
-                "full_load_s": 5.392,
-                "server_cpus_used": 1.88,
-                "client_load": 0.328
-              },
-              {
-                "rate": 129793.7,
-                "p50_us": 1870,
-                "p99_us": 4001,
-                "p999_us": 4723,
-                "elapsed_s": 6.154,
-                "full_load_s": 6.021,
+                "rate": 150781.7,
+                "p50_us": 1552,
+                "p99_us": 3689,
+                "p999_us": 4580,
+                "elapsed_s": 5.317,
+                "full_load_s": 5.221,
                 "server_cpus_used": 1.89,
-                "client_load": 0.289
+                "client_load": 0.33
               },
               {
-                "rate": 137710.6,
-                "p50_us": 1730,
-                "p99_us": 3874,
-                "p999_us": 4662,
-                "elapsed_s": 5.804,
-                "full_load_s": 5.683,
+                "rate": 148388.2,
+                "p50_us": 1598,
+                "p99_us": 3590,
+                "p999_us": 4291,
+                "elapsed_s": 5.397,
+                "full_load_s": 5.336,
                 "server_cpus_used": 1.9,
-                "client_load": 0.311
+                "client_load": 0.338
               },
               {
-                "rate": 140248.5,
-                "p50_us": 1703,
-                "p99_us": 3781,
-                "p999_us": 4511,
-                "elapsed_s": 5.72,
-                "full_load_s": 5.565,
-                "server_cpus_used": 1.89,
-                "client_load": 0.307
+                "rate": 120366.7,
+                "p50_us": 1980,
+                "p99_us": 4663,
+                "p999_us": 6254,
+                "elapsed_s": 6.667,
+                "full_load_s": 6.525,
+                "server_cpus_used": 1.9,
+                "client_load": 0.293
+              },
+              {
+                "rate": 114833.9,
+                "p50_us": 2091,
+                "p99_us": 4729,
+                "p999_us": 5837,
+                "elapsed_s": 6.982,
+                "full_load_s": 6.9,
+                "server_cpus_used": 1.9,
+                "client_load": 0.29
+              },
+              {
+                "rate": 121528.9,
+                "p50_us": 1973,
+                "p99_us": 4445,
+                "p999_us": 5418,
+                "elapsed_s": 6.597,
+                "full_load_s": 6.42,
+                "server_cpus_used": 1.91,
+                "client_load": 0.302
               }
             ]
           },
           "stream": {
-            "rate": 3725697.5,
-            "p50_us": 42109,
-            "p99_us": 48981,
-            "p999_us": 55077,
-            "elapsed_s": 3.402,
-            "full_load_s": 3.1,
-            "server_cpus_used": 1.62,
-            "client_load": 0.299,
-            "peak_rss_mb": 15.11,
+            "rate": 3354633.7,
+            "p50_us": 46845,
+            "p99_us": 59922,
+            "p999_us": 69958,
+            "elapsed_s": 3.762,
+            "full_load_s": 3.6,
+            "server_cpus_used": 1.59,
+            "client_load": 0.291,
+            "peak_rss_mb": 15.48,
             "runs": [
               {
-                "rate": 3725697.5,
-                "p50_us": 42109,
-                "p99_us": 55207,
-                "p999_us": 59317,
-                "elapsed_s": 3.439,
-                "full_load_s": 3.114,
-                "server_cpus_used": 1.62,
-                "client_load": 0.288
-              },
-              {
-                "rate": 3679121.4,
-                "p50_us": 43126,
-                "p99_us": 51238,
-                "p999_us": 55473,
-                "elapsed_s": 3.493,
-                "full_load_s": 3.107,
-                "server_cpus_used": 1.63,
-                "client_load": 0.299
-              },
-              {
-                "rate": 3725546.9,
-                "p50_us": 42672,
-                "p99_us": 48981,
-                "p999_us": 51497,
-                "elapsed_s": 3.402,
-                "full_load_s": 3.1,
-                "server_cpus_used": 1.71,
+                "rate": 3158527.8,
+                "p50_us": 50350,
+                "p99_us": 64043,
+                "p999_us": 68919,
+                "elapsed_s": 4.003,
+                "full_load_s": 3.669,
+                "server_cpus_used": 1.73,
                 "client_load": 0.291
               },
               {
-                "rate": 3924682.6,
-                "p50_us": 40350,
-                "p99_us": 46565,
-                "p999_us": 52286,
-                "elapsed_s": 3.249,
-                "full_load_s": 3.068,
-                "server_cpus_used": 1.54,
-                "client_load": 0.322
+                "rate": 3528950.1,
+                "p50_us": 44585,
+                "p99_us": 58857,
+                "p999_us": 69958,
+                "elapsed_s": 3.616,
+                "full_load_s": 3.274,
+                "server_cpus_used": 1.61,
+                "client_load": 0.29
               },
               {
-                "rate": 3907886.3,
-                "p50_us": 40707,
-                "p99_us": 48549,
-                "p999_us": 55077,
-                "elapsed_s": 3.28,
-                "full_load_s": 2.901,
-                "server_cpus_used": 1.57,
+                "rate": 3529314.1,
+                "p50_us": 44639,
+                "p99_us": 59922,
+                "p999_us": 73219,
+                "elapsed_s": 3.597,
+                "full_load_s": 3.348,
+                "server_cpus_used": 1.54,
                 "client_load": 0.316
+              },
+              {
+                "rate": 3354633.7,
+                "p50_us": 46845,
+                "p99_us": 63334,
+                "p999_us": 70978,
+                "elapsed_s": 3.762,
+                "full_load_s": 3.6,
+                "server_cpus_used": 1.59,
+                "client_load": 0.299
+              },
+              {
+                "rate": 3315497.1,
+                "p50_us": 47712,
+                "p99_us": 56813,
+                "p999_us": 61305,
+                "elapsed_s": 3.858,
+                "full_load_s": 3.604,
+                "server_cpus_used": 1.57,
+                "client_load": 0.291
               }
             ]
           },
           "large16": {
-            "rate": 9519.4,
-            "p50_us": 3345,
-            "p99_us": 6732,
-            "p999_us": 7758,
-            "elapsed_s": 2.102,
-            "full_load_s": 2.061,
+            "rate": 8378.2,
+            "p50_us": 3747,
+            "p99_us": 7987,
+            "p999_us": 9894,
+            "elapsed_s": 2.387,
+            "full_load_s": 2.35,
             "server_cpus_used": 1.96,
-            "client_load": 0.165,
-            "peak_rss_mb": 6.4,
+            "client_load": 0.155,
+            "peak_rss_mb": 6.34,
             "runs": [
               {
-                "rate": 9720.7,
-                "p50_us": 3290,
-                "p99_us": 6562,
-                "p999_us": 7664,
-                "elapsed_s": 2.056,
-                "full_load_s": 2.019,
+                "rate": 7823.5,
+                "p50_us": 4016,
+                "p99_us": 8391,
+                "p999_us": 9851,
+                "elapsed_s": 2.554,
+                "full_load_s": 2.518,
                 "server_cpus_used": 1.96,
-                "client_load": 0.167
+                "client_load": 0.144
               },
               {
-                "rate": 10292.1,
-                "p50_us": 3088,
-                "p99_us": 6207,
-                "p999_us": 7024,
-                "elapsed_s": 1.943,
-                "full_load_s": 1.917,
+                "rate": 8550.3,
+                "p50_us": 3666,
+                "p99_us": 7952,
+                "p999_us": 9894,
+                "elapsed_s": 2.338,
+                "full_load_s": 2.298,
                 "server_cpus_used": 1.96,
-                "client_load": 0.17
+                "client_load": 0.155
               },
               {
-                "rate": 9395.8,
-                "p50_us": 3388,
-                "p99_us": 6815,
-                "p999_us": 7898,
-                "elapsed_s": 2.128,
-                "full_load_s": 2.096,
+                "rate": 7700.0,
+                "p50_us": 4093,
+                "p99_us": 8636,
+                "p999_us": 10009,
+                "elapsed_s": 2.598,
+                "full_load_s": 2.55,
+                "server_cpus_used": 1.96,
+                "client_load": 0.153
+              },
+              {
+                "rate": 9964.6,
+                "p50_us": 3121,
+                "p99_us": 6708,
+                "p999_us": 7734,
+                "elapsed_s": 2.01,
+                "full_load_s": 1.978,
+                "server_cpus_used": 1.97,
+                "client_load": 0.172
+              },
+              {
+                "rate": 8378.2,
+                "p50_us": 3747,
+                "p99_us": 7987,
+                "p999_us": 10180,
+                "elapsed_s": 2.387,
+                "full_load_s": 2.35,
                 "server_cpus_used": 1.95,
-                "client_load": 0.16
-              },
-              {
-                "rate": 9458.8,
-                "p50_us": 3357,
-                "p99_us": 6776,
-                "p999_us": 7868,
-                "elapsed_s": 2.113,
-                "full_load_s": 2.067,
-                "server_cpus_used": 1.95,
-                "client_load": 0.162
-              },
-              {
-                "rate": 9519.4,
-                "p50_us": 3345,
-                "p99_us": 6732,
-                "p999_us": 7758,
-                "elapsed_s": 2.102,
-                "full_load_s": 2.061,
-                "server_cpus_used": 1.96,
-                "client_load": 0.165
+                "client_load": 0.155
               }
             ]
           },
           "large256": {
-            "rate": 899.1,
-            "p50_us": 31570,
-            "p99_us": 120927,
-            "p999_us": 217999,
-            "elapsed_s": 5.547,
-            "full_load_s": 4.483,
+            "rate": 811.8,
+            "p50_us": 37752,
+            "p99_us": 107282,
+            "p999_us": 194947,
+            "elapsed_s": 6.148,
+            "full_load_s": 5.646,
             "server_cpus_used": 1.98,
-            "client_load": 0.054,
-            "peak_rss_mb": 22.31,
+            "client_load": 0.053,
+            "peak_rss_mb": 22.11,
             "runs": [
               {
-                "rate": 907.3,
-                "p50_us": 31570,
-                "p99_us": 120927,
-                "p999_us": 142552,
-                "elapsed_s": 5.503,
-                "full_load_s": 4.506,
-                "server_cpus_used": 1.97,
-                "client_load": 0.054
-              },
-              {
-                "rate": 899.1,
-                "p50_us": 34000,
-                "p99_us": 89035,
-                "p999_us": 243358,
-                "elapsed_s": 5.575,
-                "full_load_s": 5.055,
-                "server_cpus_used": 1.98,
-                "client_load": 0.054
-              },
-              {
-                "rate": 898.9,
-                "p50_us": 30851,
-                "p99_us": 113633,
-                "p999_us": 223895,
-                "elapsed_s": 5.547,
-                "full_load_s": 4.373,
-                "server_cpus_used": 1.98,
-                "client_load": 0.054
-              },
-              {
-                "rate": 913.9,
-                "p50_us": 27205,
-                "p99_us": 134909,
-                "p999_us": 170520,
-                "elapsed_s": 5.465,
-                "full_load_s": 3.77,
-                "server_cpus_used": 1.98,
-                "client_load": 0.055
-              },
-              {
-                "rate": 869.4,
-                "p50_us": 31712,
-                "p99_us": 179066,
-                "p999_us": 217999,
-                "elapsed_s": 5.792,
-                "full_load_s": 4.483,
+                "rate": 758.4,
+                "p50_us": 38250,
+                "p99_us": 161232,
+                "p999_us": 272228,
+                "elapsed_s": 6.525,
+                "full_load_s": 5.646,
                 "server_cpus_used": 1.97,
                 "client_load": 0.052
+              },
+              {
+                "rate": 811.8,
+                "p50_us": 33773,
+                "p99_us": 152132,
+                "p999_us": 258254,
+                "elapsed_s": 6.148,
+                "full_load_s": 4.745,
+                "server_cpus_used": 1.98,
+                "client_load": 0.052
+              },
+              {
+                "rate": 828.7,
+                "p50_us": 37752,
+                "p99_us": 80662,
+                "p999_us": 194947,
+                "elapsed_s": 6.028,
+                "full_load_s": 5.691,
+                "server_cpus_used": 1.98,
+                "client_load": 0.053
+              },
+              {
+                "rate": 824.0,
+                "p50_us": 35380,
+                "p99_us": 107282,
+                "p999_us": 137015,
+                "elapsed_s": 6.038,
+                "full_load_s": 4.995,
+                "server_cpus_used": 1.98,
+                "client_load": 0.054
+              },
+              {
+                "rate": 807.1,
+                "p50_us": 39036,
+                "p99_us": 79310,
+                "p999_us": 136316,
+                "elapsed_s": 6.182,
+                "full_load_s": 5.946,
+                "server_cpus_used": 1.99,
+                "client_load": 0.053
               }
             ]
           }
@@ -641,9 +641,852 @@
       "notes": {
         "library": "tonic 0.14.11, prost 0.14.6"
       },
-      "measured_at_utc": "2026-12-27T20:06:13Z",
+      "measured_at_utc": "2026-12-27T22:49:22Z",
       "toolchain_version": "rustc 1.101.0 (4fe83d837 2026-12-22)",
-      "git_commit": "6b79f8adef744bdb441aa4214fbaf86e7c43cb05",
+      "git_commit": "c3c0df5e3240574713dbfe27d0bd6eef15302ff9",
+      "git_dirty": false
+    },
+    {
+      "id": "blood",
+      "name": "Blood 0.0.25",
+      "language": "blood",
+      "safe": true,
+      "clean_build_s": 4.41,
+      "artifacts": {
+        "app": {
+          "path": "challenges/04-grpc-stream/blood/bin/shop-server",
+          "bytes": 1068312,
+          "mb": 1.02
+        }
+      },
+      "dev": {
+        "incremental_ms": 630,
+        "check_ms": 70
+      },
+      "runtime": {
+        "loads": {
+          "simple": {
+            "rate": 405732.5,
+            "p50_us": 505,
+            "p99_us": 1019,
+            "p999_us": 1342,
+            "elapsed_s": 2.029,
+            "full_load_s": 1.869,
+            "server_cpus_used": 0.97,
+            "client_load": 0.519,
+            "peak_rss_mb": 3.52,
+            "runs": [
+              {
+                "rate": 405732.5,
+                "p50_us": 494,
+                "p99_us": 999,
+                "p999_us": 1429,
+                "elapsed_s": 2.029,
+                "full_load_s": 1.868,
+                "server_cpus_used": 0.94,
+                "client_load": 0.542
+              },
+              {
+                "rate": 406950.5,
+                "p50_us": 506,
+                "p99_us": 1020,
+                "p999_us": 1324,
+                "elapsed_s": 2.038,
+                "full_load_s": 1.869,
+                "server_cpus_used": 1.05,
+                "client_load": 0.503
+              },
+              {
+                "rate": 398794.6,
+                "p50_us": 505,
+                "p99_us": 1019,
+                "p999_us": 1368,
+                "elapsed_s": 2.046,
+                "full_load_s": 1.908,
+                "server_cpus_used": 0.97,
+                "client_load": 0.535
+              },
+              {
+                "rate": 401487.5,
+                "p50_us": 509,
+                "p99_us": 1020,
+                "p999_us": 1342,
+                "elapsed_s": 2.015,
+                "full_load_s": 1.902,
+                "server_cpus_used": 0.96,
+                "client_load": 0.519
+              },
+              {
+                "rate": 454355.2,
+                "p50_us": 459,
+                "p99_us": 829,
+                "p999_us": 1064,
+                "elapsed_s": 1.815,
+                "full_load_s": 1.676,
+                "server_cpus_used": 1.02,
+                "client_load": 0.499
+              }
+            ]
+          },
+          "stream": {
+            "rate": 4342390.6,
+            "p50_us": 36452,
+            "p99_us": 44848,
+            "p999_us": 49484,
+            "elapsed_s": 2.984,
+            "full_load_s": 2.766,
+            "server_cpus_used": 1.15,
+            "client_load": 0.205,
+            "peak_rss_mb": 15.27,
+            "runs": [
+              {
+                "rate": 4178536.7,
+                "p50_us": 37511,
+                "p99_us": 52672,
+                "p999_us": 56475,
+                "elapsed_s": 3.08,
+                "full_load_s": 2.852,
+                "server_cpus_used": 1.17,
+                "client_load": 0.205
+              },
+              {
+                "rate": 4387361.9,
+                "p50_us": 36118,
+                "p99_us": 40394,
+                "p999_us": 42970,
+                "elapsed_s": 2.901,
+                "full_load_s": 2.766,
+                "server_cpus_used": 1.15,
+                "client_load": 0.212
+              },
+              {
+                "rate": 4385522.4,
+                "p50_us": 35959,
+                "p99_us": 44848,
+                "p999_us": 49484,
+                "elapsed_s": 2.897,
+                "full_load_s": 2.725,
+                "server_cpus_used": 1.09,
+                "client_load": 0.207
+              },
+              {
+                "rate": 4342390.6,
+                "p50_us": 36452,
+                "p99_us": 42194,
+                "p999_us": 43282,
+                "elapsed_s": 2.984,
+                "full_load_s": 2.664,
+                "server_cpus_used": 1.13,
+                "client_load": 0.2
+              },
+              {
+                "rate": 4097855.7,
+                "p50_us": 38110,
+                "p99_us": 48787,
+                "p999_us": 53549,
+                "elapsed_s": 3.092,
+                "full_load_s": 2.906,
+                "server_cpus_used": 1.2,
+                "client_load": 0.197
+              }
+            ]
+          },
+          "large16": {
+            "rate": 19165.4,
+            "p50_us": 1452,
+            "p99_us": 4026,
+            "p999_us": 5117,
+            "elapsed_s": 1.075,
+            "full_load_s": 0.973,
+            "server_cpus_used": 1.9,
+            "client_load": 0.145,
+            "peak_rss_mb": 4.89,
+            "runs": [
+              {
+                "rate": 19165.4,
+                "p50_us": 1452,
+                "p99_us": 4026,
+                "p999_us": 5338,
+                "elapsed_s": 1.055,
+                "full_load_s": 1.007,
+                "server_cpus_used": 1.95,
+                "client_load": 0.164
+              },
+              {
+                "rate": 19026.6,
+                "p50_us": 1462,
+                "p99_us": 3984,
+                "p999_us": 4966,
+                "elapsed_s": 1.055,
+                "full_load_s": 1.016,
+                "server_cpus_used": 1.96,
+                "client_load": 0.15
+              },
+              {
+                "rate": 18807.5,
+                "p50_us": 1471,
+                "p99_us": 4045,
+                "p999_us": 5117,
+                "elapsed_s": 1.109,
+                "full_load_s": 0.96,
+                "server_cpus_used": 1.88,
+                "client_load": 0.142
+              },
+              {
+                "rate": 19432.0,
+                "p50_us": 1412,
+                "p99_us": 4083,
+                "p999_us": 5542,
+                "elapsed_s": 1.09,
+                "full_load_s": 0.944,
+                "server_cpus_used": 1.87,
+                "client_load": 0.143
+              },
+              {
+                "rate": 19386.2,
+                "p50_us": 1435,
+                "p99_us": 3907,
+                "p999_us": 4914,
+                "elapsed_s": 1.075,
+                "full_load_s": 0.973,
+                "server_cpus_used": 1.9,
+                "client_load": 0.145
+              }
+            ]
+          },
+          "large256": {
+            "rate": 1323.0,
+            "p50_us": 23968,
+            "p99_us": 28828,
+            "p999_us": 32310,
+            "elapsed_s": 3.86,
+            "full_load_s": 3.741,
+            "server_cpus_used": 1.92,
+            "client_load": 0.076,
+            "peak_rss_mb": 13.76,
+            "runs": [
+              {
+                "rate": 1351.4,
+                "p50_us": 23492,
+                "p99_us": 28461,
+                "p999_us": 29697,
+                "elapsed_s": 3.839,
+                "full_load_s": 3.519,
+                "server_cpus_used": 1.92,
+                "client_load": 0.076
+              },
+              {
+                "rate": 1323.0,
+                "p50_us": 23968,
+                "p99_us": 28430,
+                "p999_us": 32610,
+                "elapsed_s": 3.793,
+                "full_load_s": 3.741,
+                "server_cpus_used": 1.98,
+                "client_load": 0.076
+              },
+              {
+                "rate": 1337.8,
+                "p50_us": 23738,
+                "p99_us": 28828,
+                "p999_us": 31520,
+                "elapsed_s": 3.876,
+                "full_load_s": 3.564,
+                "server_cpus_used": 1.92,
+                "client_load": 0.077
+              },
+              {
+                "rate": 1300.8,
+                "p50_us": 24242,
+                "p99_us": 30031,
+                "p999_us": 32310,
+                "elapsed_s": 3.86,
+                "full_load_s": 3.798,
+                "server_cpus_used": 1.98,
+                "client_load": 0.075
+              },
+              {
+                "rate": 1229.5,
+                "p50_us": 25801,
+                "p99_us": 33350,
+                "p999_us": 35443,
+                "elapsed_s": 4.204,
+                "full_load_s": 3.887,
+                "server_cpus_used": 1.92,
+                "client_load": 0.074
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "library": "http, grpc and proto packages 0.0.25"
+      },
+      "measured_at_utc": "2026-12-27T22:49:22Z",
+      "toolchain_version": "blood 0.0.25 (store vintage #e480e909)",
+      "git_commit": "c3c0df5e3240574713dbfe27d0bd6eef15302ff9",
+      "git_dirty": false
+    },
+    {
+      "id": "cpp-filc",
+      "name": "C++ (Fil-C)",
+      "language": "cpp",
+      "safe": true,
+      "clean_build_s": 14.51,
+      "artifacts": {
+        "app": {
+          "path": "challenges/04-grpc-stream/cpp/bin-filc/shop-server",
+          "bytes": 14561288,
+          "mb": 13.89
+        }
+      },
+      "dev": {
+        "incremental_ms": 1011,
+        "check_ms": null
+      },
+      "runtime": {
+        "loads": {
+          "simple": {
+            "rate": 167821.5,
+            "p50_us": 1285,
+            "p99_us": 3915,
+            "p999_us": 5818,
+            "elapsed_s": 4.819,
+            "full_load_s": 4.481,
+            "server_cpus_used": 1.95,
+            "client_load": 0.156,
+            "peak_rss_mb": 64.22,
+            "runs": [
+              {
+                "rate": 171877.8,
+                "p50_us": 1242,
+                "p99_us": 3759,
+                "p999_us": 5518,
+                "elapsed_s": 4.781,
+                "full_load_s": 4.481,
+                "server_cpus_used": 1.95,
+                "client_load": 0.166
+              },
+              {
+                "rate": 169447.4,
+                "p50_us": 1267,
+                "p99_us": 3915,
+                "p999_us": 5818,
+                "elapsed_s": 4.819,
+                "full_load_s": 4.544,
+                "server_cpus_used": 1.95,
+                "client_load": 0.156
+              },
+              {
+                "rate": 167821.5,
+                "p50_us": 1285,
+                "p99_us": 3940,
+                "p999_us": 6288,
+                "elapsed_s": 4.8,
+                "full_load_s": 4.564,
+                "server_cpus_used": 1.97,
+                "client_load": 0.162
+              },
+              {
+                "rate": 161055.6,
+                "p50_us": 1370,
+                "p99_us": 3811,
+                "p999_us": 5411,
+                "elapsed_s": 5.031,
+                "full_load_s": 4.285,
+                "server_cpus_used": 1.96,
+                "client_load": 0.154
+              },
+              {
+                "rate": 165194.3,
+                "p50_us": 1303,
+                "p99_us": 4185,
+                "p999_us": 6649,
+                "elapsed_s": 4.947,
+                "full_load_s": 4.382,
+                "server_cpus_used": 1.94,
+                "client_load": 0.155
+              }
+            ]
+          },
+          "stream": {
+            "rate": 2191528.1,
+            "p50_us": 72385,
+            "p99_us": 89528,
+            "p999_us": 94443,
+            "elapsed_s": 5.733,
+            "full_load_s": 5.313,
+            "server_cpus_used": 1.94,
+            "client_load": 0.108,
+            "peak_rss_mb": 79.58,
+            "runs": [
+              {
+                "rate": 2247437.8,
+                "p50_us": 70546,
+                "p99_us": 80343,
+                "p999_us": 85611,
+                "elapsed_s": 5.571,
+                "full_load_s": 5.305,
+                "server_cpus_used": 1.94,
+                "client_load": 0.108
+              },
+              {
+                "rate": 2358681.5,
+                "p50_us": 66453,
+                "p99_us": 89528,
+                "p999_us": 94443,
+                "elapsed_s": 5.335,
+                "full_load_s": 5.164,
+                "server_cpus_used": 1.93,
+                "client_load": 0.115
+              },
+              {
+                "rate": 1856279.2,
+                "p50_us": 85701,
+                "p99_us": 103486,
+                "p999_us": 112427,
+                "elapsed_s": 6.734,
+                "full_load_s": 6.365,
+                "server_cpus_used": 1.95,
+                "client_load": 0.095
+              },
+              {
+                "rate": 2162777.1,
+                "p50_us": 72573,
+                "p99_us": 99088,
+                "p999_us": 110824,
+                "elapsed_s": 5.835,
+                "full_load_s": 5.313,
+                "server_cpus_used": 1.92,
+                "client_load": 0.105
+              },
+              {
+                "rate": 2191528.1,
+                "p50_us": 72385,
+                "p99_us": 82768,
+                "p999_us": 86433,
+                "elapsed_s": 5.733,
+                "full_load_s": 5.463,
+                "server_cpus_used": 1.95,
+                "client_load": 0.109
+              }
+            ]
+          },
+          "large16": {
+            "rate": 4407.3,
+            "p50_us": 6225,
+            "p99_us": 17344,
+            "p999_us": 20185,
+            "elapsed_s": 4.558,
+            "full_load_s": 3.964,
+            "server_cpus_used": 1.98,
+            "client_load": 0.033,
+            "peak_rss_mb": 82.84,
+            "runs": [
+              {
+                "rate": 4407.3,
+                "p50_us": 6225,
+                "p99_us": 17344,
+                "p999_us": 20185,
+                "elapsed_s": 4.558,
+                "full_load_s": 3.964,
+                "server_cpus_used": 1.98,
+                "client_load": 0.033
+              },
+              {
+                "rate": 3989.9,
+                "p50_us": 6865,
+                "p99_us": 19677,
+                "p999_us": 25093,
+                "elapsed_s": 5.023,
+                "full_load_s": 4.358,
+                "server_cpus_used": 1.99,
+                "client_load": 0.032
+              },
+              {
+                "rate": 3754.0,
+                "p50_us": 7390,
+                "p99_us": 20702,
+                "p999_us": 25325,
+                "elapsed_s": 5.387,
+                "full_load_s": 4.517,
+                "server_cpus_used": 1.96,
+                "client_load": 0.03
+              },
+              {
+                "rate": 4533.7,
+                "p50_us": 6082,
+                "p99_us": 16621,
+                "p999_us": 19531,
+                "elapsed_s": 4.34,
+                "full_load_s": 3.846,
+                "server_cpus_used": 1.99,
+                "client_load": 0.037
+              },
+              {
+                "rate": 4683.1,
+                "p50_us": 5913,
+                "p99_us": 16702,
+                "p999_us": 20114,
+                "elapsed_s": 4.294,
+                "full_load_s": 3.698,
+                "server_cpus_used": 1.98,
+                "client_load": 0.034
+              }
+            ]
+          },
+          "large256": {
+            "rate": 248.1,
+            "p50_us": 128670,
+            "p99_us": 146580,
+            "p999_us": 153123,
+            "elapsed_s": 20.253,
+            "full_load_s": 19.912,
+            "server_cpus_used": 1.98,
+            "client_load": 0.015,
+            "peak_rss_mb": 102.31,
+            "runs": [
+              {
+                "rate": 252.9,
+                "p50_us": 128074,
+                "p99_us": 147538,
+                "p999_us": 161990,
+                "elapsed_s": 19.989,
+                "full_load_s": 19.388,
+                "server_cpus_used": 1.98,
+                "client_load": 0.016
+              },
+              {
+                "rate": 248.1,
+                "p50_us": 128670,
+                "p99_us": 145580,
+                "p999_us": 148900,
+                "elapsed_s": 20.253,
+                "full_load_s": 19.884,
+                "server_cpus_used": 1.99,
+                "client_load": 0.016
+              },
+              {
+                "rate": 248.4,
+                "p50_us": 128585,
+                "p99_us": 145595,
+                "p999_us": 151584,
+                "elapsed_s": 20.189,
+                "full_load_s": 19.912,
+                "server_cpus_used": 1.99,
+                "client_load": 0.015
+              },
+              {
+                "rate": 245.3,
+                "p50_us": 129881,
+                "p99_us": 148867,
+                "p999_us": 153233,
+                "elapsed_s": 20.521,
+                "full_load_s": 20.059,
+                "server_cpus_used": 1.98,
+                "client_load": 0.015
+              },
+              {
+                "rate": 246.9,
+                "p50_us": 129234,
+                "p99_us": 146580,
+                "p999_us": 153123,
+                "elapsed_s": 20.404,
+                "full_load_s": 19.92,
+                "server_cpus_used": 1.98,
+                "client_load": 0.015
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "library": "nghttp2 1.72.0, protobuf 3.21.12"
+      },
+      "measured_at_utc": "2026-12-27T22:49:22Z",
+      "toolchain_version": "clang version 20.1.8 (Fil-C 0.687 git@github.com:pizlonator/llvm-project-deluge.git e7947f079c976fb167108f7407c20240bca0ca89)",
+      "git_commit": "c3c0df5e3240574713dbfe27d0bd6eef15302ff9",
+      "git_dirty": false
+    },
+    {
+      "id": "cpp-ftlc",
+      "name": "C++ (ftlc)",
+      "language": "cpp",
+      "safe": false,
+      "clean_build_s": 1.14,
+      "artifacts": {
+        "app": {
+          "path": "challenges/04-grpc-stream/cpp/bin-ftlc/shop-server",
+          "bytes": 1596096,
+          "mb": 1.52
+        }
+      },
+      "dev": {
+        "incremental_ms": 948,
+        "check_ms": null
+      },
+      "runtime": {
+        "loads": {
+          "simple": {
+            "rate": 446976.0,
+            "p50_us": 464,
+            "p99_us": 836,
+            "p999_us": 1104,
+            "elapsed_s": 1.835,
+            "full_load_s": 1.717,
+            "server_cpus_used": 1.07,
+            "client_load": 0.495,
+            "peak_rss_mb": 1.91,
+            "runs": [
+              {
+                "rate": 467063.0,
+                "p50_us": 456,
+                "p99_us": 836,
+                "p999_us": 1104,
+                "elapsed_s": 1.755,
+                "full_load_s": 1.63,
+                "server_cpus_used": 1.09,
+                "client_load": 0.467
+              },
+              {
+                "rate": 451260.8,
+                "p50_us": 463,
+                "p99_us": 828,
+                "p999_us": 1033,
+                "elapsed_s": 1.88,
+                "full_load_s": 1.607,
+                "server_cpus_used": 1.0,
+                "client_load": 0.495
+              },
+              {
+                "rate": 446976.0,
+                "p50_us": 464,
+                "p99_us": 828,
+                "p999_us": 1081,
+                "elapsed_s": 1.835,
+                "full_load_s": 1.717,
+                "server_cpus_used": 1.01,
+                "client_load": 0.508
+              },
+              {
+                "rate": 446250.2,
+                "p50_us": 470,
+                "p99_us": 866,
+                "p999_us": 1122,
+                "elapsed_s": 1.831,
+                "full_load_s": 1.725,
+                "server_cpus_used": 1.07,
+                "client_load": 0.504
+              },
+              {
+                "rate": 443737.9,
+                "p50_us": 477,
+                "p99_us": 868,
+                "p999_us": 1124,
+                "elapsed_s": 1.87,
+                "full_load_s": 1.731,
+                "server_cpus_used": 1.13,
+                "client_load": 0.474
+              }
+            ]
+          },
+          "stream": {
+            "rate": 4118841.5,
+            "p50_us": 38454,
+            "p99_us": 44320,
+            "p999_us": 48012,
+            "elapsed_s": 3.119,
+            "full_load_s": 2.924,
+            "server_cpus_used": 1.16,
+            "client_load": 0.202,
+            "peak_rss_mb": 18.32,
+            "runs": [
+              {
+                "rate": 4317252.0,
+                "p50_us": 36350,
+                "p99_us": 44320,
+                "p999_us": 48012,
+                "elapsed_s": 2.965,
+                "full_load_s": 2.773,
+                "server_cpus_used": 1.17,
+                "client_load": 0.202
+              },
+              {
+                "rate": 4135009.5,
+                "p50_us": 38345,
+                "p99_us": 43644,
+                "p999_us": 45837,
+                "elapsed_s": 3.077,
+                "full_load_s": 2.841,
+                "server_cpus_used": 1.06,
+                "client_load": 0.219
+              },
+              {
+                "rate": 4118841.5,
+                "p50_us": 38454,
+                "p99_us": 43139,
+                "p999_us": 45067,
+                "elapsed_s": 3.119,
+                "full_load_s": 2.924,
+                "server_cpus_used": 1.07,
+                "client_load": 0.202
+              },
+              {
+                "rate": 3954851.6,
+                "p50_us": 39572,
+                "p99_us": 51276,
+                "p999_us": 55649,
+                "elapsed_s": 3.213,
+                "full_load_s": 3.049,
+                "server_cpus_used": 1.16,
+                "client_load": 0.189
+              },
+              {
+                "rate": 4046830.4,
+                "p50_us": 39254,
+                "p99_us": 45775,
+                "p999_us": 48906,
+                "elapsed_s": 3.126,
+                "full_load_s": 2.959,
+                "server_cpus_used": 1.16,
+                "client_load": 0.204
+              }
+            ]
+          },
+          "large16": {
+            "rate": 16692.5,
+            "p50_us": 1656,
+            "p99_us": 5012,
+            "p999_us": 6573,
+            "elapsed_s": 1.241,
+            "full_load_s": 1.128,
+            "server_cpus_used": 1.91,
+            "client_load": 0.137,
+            "peak_rss_mb": 3.84,
+            "runs": [
+              {
+                "rate": 16820.7,
+                "p50_us": 1624,
+                "p99_us": 4820,
+                "p999_us": 6339,
+                "elapsed_s": 1.241,
+                "full_load_s": 1.113,
+                "server_cpus_used": 1.89,
+                "client_load": 0.137
+              },
+              {
+                "rate": 16692.5,
+                "p50_us": 1656,
+                "p99_us": 4713,
+                "p999_us": 6347,
+                "elapsed_s": 1.231,
+                "full_load_s": 1.128,
+                "server_cpus_used": 1.93,
+                "client_load": 0.135
+              },
+              {
+                "rate": 16210.2,
+                "p50_us": 1685,
+                "p99_us": 5012,
+                "p999_us": 6573,
+                "elapsed_s": 1.264,
+                "full_load_s": 1.178,
+                "server_cpus_used": 1.93,
+                "client_load": 0.137
+              },
+              {
+                "rate": 15753.6,
+                "p50_us": 1746,
+                "p99_us": 5229,
+                "p999_us": 7048,
+                "elapsed_s": 1.328,
+                "full_load_s": 1.195,
+                "server_cpus_used": 1.89,
+                "client_load": 0.129
+              },
+              {
+                "rate": 17452.8,
+                "p50_us": 1551,
+                "p99_us": 5058,
+                "p999_us": 10621,
+                "elapsed_s": 1.18,
+                "full_load_s": 1.094,
+                "server_cpus_used": 1.91,
+                "client_load": 0.146
+              }
+            ]
+          },
+          "large256": {
+            "rate": 1248.9,
+            "p50_us": 25401,
+            "p99_us": 31174,
+            "p999_us": 33914,
+            "elapsed_s": 4.094,
+            "full_load_s": 3.92,
+            "server_cpus_used": 1.97,
+            "client_load": 0.071,
+            "peak_rss_mb": 29.41,
+            "runs": [
+              {
+                "rate": 1146.1,
+                "p50_us": 27453,
+                "p99_us": 35690,
+                "p999_us": 38586,
+                "elapsed_s": 4.376,
+                "full_load_s": 4.304,
+                "server_cpus_used": 1.98,
+                "client_load": 0.068
+              },
+              {
+                "rate": 1169.7,
+                "p50_us": 26076,
+                "p99_us": 44413,
+                "p999_us": 51267,
+                "elapsed_s": 4.405,
+                "full_load_s": 4.028,
+                "server_cpus_used": 1.87,
+                "client_load": 0.07
+              },
+              {
+                "rate": 1273.8,
+                "p50_us": 24862,
+                "p99_us": 30410,
+                "p999_us": 33914,
+                "elapsed_s": 3.958,
+                "full_load_s": 3.853,
+                "server_cpus_used": 1.97,
+                "client_load": 0.073
+              },
+              {
+                "rate": 1256.3,
+                "p50_us": 25245,
+                "p99_us": 30433,
+                "p999_us": 32966,
+                "elapsed_s": 3.999,
+                "full_load_s": 3.92,
+                "server_cpus_used": 1.98,
+                "client_load": 0.073
+              },
+              {
+                "rate": 1248.9,
+                "p50_us": 25401,
+                "p99_us": 31174,
+                "p999_us": 32868,
+                "elapsed_s": 4.094,
+                "full_load_s": 3.873,
+                "server_cpus_used": 1.95,
+                "client_load": 0.071
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "library": "nghttp2 1.72.0, protobuf 3.21.12"
+      },
+      "measured_at_utc": "2026-12-27T22:49:22Z",
+      "toolchain_version": "ftlc 0.4.22 (x64-linux)",
+      "git_commit": "c3c0df5e3240574713dbfe27d0bd6eef15302ff9",
       "git_dirty": false
     }
   ]

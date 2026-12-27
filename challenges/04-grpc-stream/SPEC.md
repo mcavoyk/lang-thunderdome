@@ -159,6 +159,8 @@ Send each reply without waiting for later updates.
 ## 4. Implementation rules
 
 - **Library:** the gRPC and protobuf libraries most developers in that language would choose, at a recent stable version. Generated code is committed and counts as a library, so the rule against `unsafe` covers hand-written code only. Building a contender does not run a code generator.
+  - **C++:** both compilers build the same server from the same patched libraries, so the two rows compare compilers only. ftlc cannot compile gRPC C++ (`grpc++`) or newer protobuf releases, so the server uses nghttp2 for HTTP/2, protobuf 3.21.12, and its own code for the gRPC framing and status. [`cpp/protobuf.patch`](cpp/protobuf.patch) lists the protobuf changes, none of which changes what the code does. These rows do not show how fast `grpc++` is.
+  - **Blood:** the `http`, `grpc` and `proto` packages that come with the toolchain. The `grpc` package's own server loops do not let a program set the receive windows below or make a handler wait for a slow reader, so this server runs its own loop over the `http` package's connection type.
 - **HTTP/2 settings:** receive windows of 1 MiB for each stream and 4 MiB for each connection. Leave every other transport setting at the library's default. No compression.
 - **CPUs:** decide the number of threads from the CPUs the process is *allowed* to use, as the language's runtime normally does. No flags, environment variables or config files for tuning.
 - **No caching** of replies or encoded bytes between calls, and no special handling of the benchmark's requests.
@@ -199,13 +201,13 @@ The request bodies are generated into `generated/` and never committed. `challen
 
 ## 7. Measurements
 
-Each load gets a fresh server process: one warm-up run, then 5 measured runs with a fixed number of calls. The median is reported.
+Each load gets a fresh server process: one warm-up run, then 3 measured runs with a fixed number of calls. The median is reported. (Results published on 2026-12-27 used 5 runs; each results file states its run count.)
 
 - **Speed:** `req/s`, or `msg/s` for streaming (replies received).
 - **Latency:** `p50_us`, `p99_us` and `p999_us`, from the time `h2load` records for each call. For streaming, that is the time for a whole stream of 2,500 messages. These are latencies at full load, because a new call starts as soon as one finishes.
 - **Full load only:** the calls are divided evenly between the connections, and some run out before others. The rate is measured up to the last moment when every call slot was in use, and latency covers the calls started by then. All calls still count for the checks in section 8.
 - **Peak memory:** `VmHWM` of the server process at the end of that load.
-- **CPU use** of the server and of `h2load`, which shows which side was the limit.
+- **CPU use** of the server and of `h2load`, which shows which side was the limit. If neither used all of its CPU time, the wait for each other's next message was the limit, and a faster server would gain less than its CPU use suggests.
 - Binary size, clean build and one-line rebuild, as defined in `RUBRIC.md`. A clean build compiles the contender's own code, including generated code, with its libraries already built.
 
 ---

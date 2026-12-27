@@ -1,0 +1,616 @@
+/// The transport: gRPC over HTTP/2, with one event loop per thread.
+///
+/// The `http` package does the HTTP/2 framing and the `grpc` package the message envelopes and
+/// headers. The loop is ours because `grpc`'s own server queues replies without a limit the
+/// handler can see, and cannot stop reading a call whose client has stopped reading.
+namespace app.server
+
+/// Input handled in one go, so that one call never holds up the others for long.
+const PIECE: u64 = 16_384
+/// A call gets no more work while this much of its replies waits for the client's window.
+const CALL_BACKLOG: u64 = 16_384
+/// No call of a connection gets more work while this much waits for the socket.
+const SOCKET_BACKLOG: u64 = 262_144
+/// Nothing is read from a connection while this much waits for its socket.
+const READ_PAUSE: u64 = 1_048_576
+const READ_SIZE: u64 = 65_536
+const MAX_CALLS: u32 = 256
+/// The largest message gRPC allows by default, and room for its envelope.
+const MAX_MESSAGE: u64 = 4_194_304
+const STREAM_WINDOW: u32 = 1_048_576
+const CONNECTION_WINDOW: u32 = 4_194_304
+
+const LISTENER: u64 = 0
+const STOP: u64 = 1
+const FIRST_CONNECTION: u64 = 2
+
+pub struct Counts {
+    pub calls: u64 = 0
+    pub succeeded: u64 = 0
+}
+
+struct Flow {
+    id: u32
+    call: app.shop.Call
+    deframer: grpc.Deframer
+    /// Request bytes that arrived while the call had no room for more replies. The client's
+    /// window bounds them: it is refilled only when they are used.
+    held: std.bytes.Bytes = std.bytes.Bytes.new()
+    held_at: u64 = 0
+    /// The client has sent everything.
+    ended: bool = false
+    /// The response headers are sent.
+    opened: bool = false
+}
+
+struct Connection {
+    fd: i32
+    h2: http.H2Conn
+    input: std.bytes.Bytes
+    output: std.bytes.Bytes
+    sent: u64 = 0
+    flows: Vec<Flow> = []
+    /// Failed calls whose client is still sending, and whose last replies wait for its window.
+    /// It is told to stop once they are out.
+    failed: Vec<u32> = []
+    reading: bool = true
+    writing: bool = false
+}
+
+struct Worker {
+    poll: std.sys.Poller
+    connections: Vec<Connection> = []
+    /// Unused places in `connections`.
+    free: Vec<u64> = []
+    counts: Counts = Counts {}
+    replies: proto.Writer = proto.Writer.new()
+}
+
+enum Step { Waiting, Working, Finished }
+enum Flush { Drained, Blocked, Failed }
+
+fn h2_config() -> http.H2Config {
+    let body: u64 = MAX_MESSAGE + 65_536
+    http.H2Config {
+        mode: .Streaming,
+        max_streams: MAX_CALLS,
+        max_send_body: body,
+        max_send_buffered: MAX_CALLS.to_u64() * body,
+        initial_stream_window: STREAM_WINDOW,
+        connection_window: CONNECTION_WINDOW,
+    }
+}
+
+fn Connection.new(fd: i32) -> Connection {
+    let output = std.bytes.Bytes.new()
+    let h2 = http.H2Conn.open(.Server, h2_config(), mut output)
+    Connection { fd, h2: move h2, input: std.bytes.Bytes.new(), output: move output }
+}
+
+fn Connection.unsent(c: Connection) -> u64 { c.output.len() - c.sent }
+
+fn Connection.find(c: Connection, id: u32) -> Option<u64> {
+    for i in 0..c.flows.len() {
+        if c.flows[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+fn Connection.forget(mut c: Connection, id: u32) {
+    if c.find(id) is .Some(i) { let _ = try c.flows.swap_remove(i) }
+}
+
+// ---------------------------------------------------------------------------
+// Calls
+// ---------------------------------------------------------------------------
+
+/// Why a request cannot become a call, if it cannot.
+fn refusal(head: http.H2GrpcHead) -> Option<grpc.Status> {
+    if head.status_err_kind == http.H2_GRPC_ERR_UNIMPL_METHOD || !head.method_ok {
+        return .Some(grpc.Status.unimplemented("gRPC requires POST"))
+    }
+    if head.status_err_kind == http.H2_GRPC_ERR_INVALID_PATH || !head.path_valid {
+        return .Some(grpc.Status.invalid_argument("missing or malformed :path"))
+    }
+    if head.status_err_kind == http.H2_GRPC_ERR_INVALID_TIMEOUT {
+        return .Some(grpc.Status.invalid_argument("malformed grpc-timeout"))
+    }
+    if head.content_type_kind != 1 && head.content_type_kind != 2 {
+        return .Some(grpc.Status.unimplemented("unsupported content-type"))
+    }
+    if head.grpc_encoding_kind != 0 {
+        return .Some(grpc.Status.unimplemented("compressed requests are not supported"))
+    }
+    if head.status_err_kind != http.H2_GRPC_ERR_OK || !head.scheme_ok || !head.authority_ok {
+        return .Some(grpc.Status.internal("malformed request headers"))
+    }
+    .None
+}
+
+fn method_of(h2: http.H2Conn, head: http.H2GrpcHead) -> Option<app.shop.Method> {
+    if head.path_gen != 0 && head.path.is_empty() {
+        let .Some(path) = h2.grpc_path_cached(head.path_slot, head.path_gen) else { return .None }
+        return app.shop.Method.from_path(path)
+    }
+    app.shop.Method.from_path(head.path)
+}
+
+fn Connection.start(mut c: Connection, head: http.H2GrpcHead, mut counts: Counts) fails { http.H2Error } {
+    counts.calls += 1
+    if refusal(head) is .Some(status) {
+        c.fail_call(head.stream, false, head.end_stream, status)?
+        return
+    }
+    match method_of(c.h2, head) {
+        .None => c.fail_call(head.stream, false, head.end_stream, grpc.Status.unimplemented("unknown method"))?,
+        .Some(method) => c.flows.push(Flow {
+            id: head.stream,
+            call: app.shop.Call.new(method),
+            deframer: grpc.Deframer.new(.Identity, grpc.EnvelopeLimits.default()),
+            ended: head.end_stream,
+        }),
+    }
+}
+
+/// Ends a call with an error. A client that is still sending is told to stop.
+fn Connection.fail_call(
+    mut c: Connection, id: u32, opened: bool, ended: bool, status: grpc.Status,
+) fails { http.H2Error } {
+    if opened {
+        c.h2.send_trailers(id, grpc.response_trailers(status, grpc.Metadata.new()), mut c.output)?
+    } else {
+        c.h2.send_headers(id, grpc.trailers_only_headers(status, grpc.Metadata.new()), true, mut c.output)?
+    }
+    if !ended { c.failed.push(id) }
+}
+
+fn Connection.reset_failed(mut c: Connection) {
+    let i: u64 = 0
+    while i < c.failed.len() {
+        let id = c.failed[i]
+        if c.h2.stream_pending(id) > 0 { i += 1; continue }
+        c.h2.reset(id, .NoError, mut c.output)
+        let _ = try c.failed.swap_remove(i)
+    }
+}
+
+/// Sends the replies in `replies`, and the final status after them if `last`.
+fn send_replies(
+    mut h2: http.H2Conn, mut output: std.bytes.Bytes, mut flow: Flow, replies: [u8], last: bool,
+) fails { http.H2Error } {
+    if last && !flow.opened && flow.call.method.single_reply()
+        && h2.send_grpc_ok(flow.id, replies[5..], mut output)? {
+        return
+    }
+    if !flow.opened && (last || replies.len() > 0) {
+        h2.send_headers(flow.id, grpc.response_headers(.Identity, grpc.Metadata.new()), false, mut output)?
+        flow.opened = true
+    }
+    if replies.len() > 0 { h2.send_data(flow.id, replies, false, mut output)? }
+    if last {
+        h2.send_trailers(flow.id, grpc.response_trailers(grpc.Status.ok(), grpc.Metadata.new()), mut output)?
+    }
+}
+
+/// Feeds request bytes to a call. Messages before a broken one still count.
+fn receive(
+    mut flow: Flow, bytes: [u8], mut replies: proto.Writer,
+) fails { grpc.Status } {
+    let messages: Vec<Vec<u8>> = []
+    let broken: Option<grpc.Status> = try {
+        flow.deframer.feed(bytes, mut messages)?
+        .None
+    } catch {
+        status => .Some(status)
+    }
+    for message in move messages { flow.call.message(move message, mut replies)? }
+    if move broken is .Some(status) { fail status }
+}
+
+/// Runs call `i` on `bytes`, or on what it holds, or towards its end. Does nothing if the client
+/// is not reading fast enough.
+fn Connection.step(
+    mut c: Connection, i: u64, bytes: [u8], mut replies: proto.Writer, mut counts: Counts,
+) -> Step fails { http.H2Error } {
+    let id = c.flows[i].id
+    let holds = c.flows[i].held_at < c.flows[i].held.len()
+    if bytes.len() == 0 && !holds && !c.flows[i].ended { return .Waiting }
+    if c.unsent() >= SOCKET_BACKLOG || c.h2.stream_pending(id) >= CALL_BACKLOG { return .Waiting }
+
+    replies.clear()
+    let used: u64 = 0
+    let last = false
+    let held = std.mem.replace(mut c.flows[i].held, std.bytes.Bytes.new())
+    let outcome: Result<(), grpc.Status> = try {
+        if holds {
+            let from = c.flows[i].held_at
+            used = std.num.min(held.len() - from, PIECE)
+            receive(mut c.flows[i], held.view_range(from, from + used), mut replies)?
+        } else if bytes.len() > 0 {
+            used = bytes.len()
+            receive(mut c.flows[i], bytes, mut replies)?
+        } else {
+            c.flows[i].deframer.finish()?
+            last = c.flows[i].call.finish(mut replies)?
+        }
+        .Ok(())
+    } catch {
+        status => .Err(status)
+    }
+    match move outcome {
+        .Ok(_) => send_replies(mut c.h2, mut c.output, mut c.flows[i], replies.view_of(), last)?,
+        .Err(status) => {
+            send_replies(mut c.h2, mut c.output, mut c.flows[i], replies.view_of(), false)?
+            c.fail_call(id, c.flows[i].opened, c.flows[i].ended, status)?
+            return .Finished
+        }
+    }
+    if last {
+        counts.succeeded += 1
+        return .Finished
+    }
+    if holds {
+        // Dropping the used bytes only once they are half of it keeps the copying cheap.
+        let at = c.flows[i].held_at + used
+        let left = held.len() - at
+        if left <= at {
+            held.copy_within(0, at, left)
+            held.truncate(left)
+            c.flows[i].held_at = 0
+        } else {
+            c.flows[i].held_at = at
+        }
+    }
+    c.flows[i].held = move held
+    if used > 0 { c.h2.release_stream_capacity_lazy(id, used, mut c.output)? }
+    .Working
+}
+
+/// Takes request bytes as they arrive: uses them at once if the call has room, else holds them.
+fn Worker.data(mut w: Worker, at: u64, id: u32, bytes: [u8], ended: bool) fails { http.H2Error } {
+    let from: u64 = 0
+    while from < bytes.len() {
+        let .Some(i) = w.connections[at].find(id) else { return }
+        let to = std.num.min(from + PIECE, bytes.len())
+        let holds = w.connections[at].flows[i].held.len() > 0
+        let step: Step = if holds { .Waiting } else {
+            w.connections[at].step(i, bytes[from..to], mut w.replies, mut w.counts)?
+        }
+        match step {
+            .Working => from = to,
+            .Finished => { let _ = try w.connections[at].flows.swap_remove(i); return }
+            .Waiting => {
+                w.connections[at].flows[i].held.push_bytes(bytes[from..])
+                break
+            }
+        }
+    }
+    if ended && w.connections[at].find(id) is .Some(i) { w.connections[at].flows[i].ended = true }
+}
+
+/// Gives every call one step at a time, for as long as any can continue.
+fn Worker.advance(mut w: Worker, at: u64) fails { http.H2Error } {
+    let none: Vec<u8> = []
+    loop {
+        let working = false
+        let i: u64 = 0
+        while i < w.connections[at].flows.len() {
+            let id = w.connections[at].flows[i].id
+            let step: Step = try {
+                w.connections[at].step(i, none, mut w.replies, mut w.counts)?
+            } catch {
+                error => { if error.stream != id { fail error }; .Finished }
+            }
+            match step {
+                .Waiting => i += 1,
+                .Working => { working = true; i += 1 }
+                .Finished => { let _ = try w.connections[at].flows.swap_remove(i) }
+            }
+        }
+        w.connections[at].reset_failed()
+        if !working { return }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Connections
+// ---------------------------------------------------------------------------
+
+fn Worker.event(mut w: Worker, at: u64, input: std.bytes.Bytes, move event: http.H2GrpcEvent) fails { http.H2Error } {
+    match move event {
+        .None => (),
+        .GrpcHeaders { head } => {
+            // The http package has already answered these.
+            if head.status_err_kind != http.H2_GRPC_ERR_H2_PROTOCOL
+                && head.status_err_kind != http.H2_GRPC_ERR_H2_ENHANCE_CALM {
+                w.connections[at].start(head, mut w.counts)?
+            }
+        }
+        .DataSlice { stream, start, stop, end_stream } => w.data(at, stream, input.view_range(start, stop), end_stream)?,
+        .DataBytes { stream, bytes, end_stream } => w.data(at, stream, bytes, end_stream)?,
+        .Trailers { stream, .. } => {
+            if w.connections[at].find(stream) is .Some(i) { w.connections[at].flows[i].ended = true }
+        }
+        .Reset { stream, .. } => w.connections[at].forget(stream),
+    }
+}
+
+/// Handles every complete frame in `input`. Fails if the connection is beyond use.
+fn Worker.frames(mut w: Worker, at: u64, input: std.bytes.Bytes, mut read: u64) fails { http.H2Error } {
+    while w.connections[at].h2.has_complete_frame(input.view_of(), read) {
+        let before = read
+        try {
+            let event = w.connections[at].h2.receive_grpc(input.view_of(), mut read, mut w.connections[at].output)?
+            w.event(at, input, move event)?
+        } catch {
+            error => {
+                if error.stream == 0 { fail error }
+                w.connections[at].forget(error.stream)
+            }
+        }
+        if read == before { return }
+    }
+}
+
+fn Connection.flush(mut c: Connection) -> Flush needs { std.sys.Net } {
+    while c.sent < c.output.len() {
+        match send(c.fd, c.output, c.sent) {
+            .Ok(n) => {
+                if n == 0 { return .Failed }
+                c.sent += n
+            }
+            .Err(error) => return if would_block(error) { .Blocked } else { .Failed },
+        }
+    }
+    c.output.clear()
+    c.sent = 0
+    .Drained
+}
+
+/// Reads what has arrived, if anything, and handles it. False if the connection is over.
+fn Worker.read(mut w: Worker, at: u64) -> bool needs { std.sys.Net } {
+    let input = std.mem.take(mut w.connections[at].input)
+    match receive_from(w.connections[at].fd, mut input) {
+        .Ok(n) => if n == 0 { return false },
+        .Err(error) => {
+            w.connections[at].input = move input
+            return would_block(error)
+        }
+    }
+    let read: u64 = 0
+    let usable = try { w.frames(at, input, mut read)?; true } catch { http.H2Error { .. } => false }
+    let left = input.len() - read
+    input.copy_within(0, read, left)
+    input.truncate(left)
+    w.connections[at].input = move input
+    if !usable { let _ = w.connections[at].flush() }
+    usable
+}
+
+/// Runs calls and sends replies until each call waits for its client. False if the connection
+/// is over.
+fn Worker.write(mut w: Worker, at: u64) -> bool needs { std.sys.Net, std.sys.Poll } {
+    loop {
+        try { w.advance(at)? } catch {
+            http.H2Error { .. } => { let _ = w.connections[at].flush(); return false }
+        }
+        if w.connections[at].unsent() == 0 { break }
+        match w.connections[at].flush() {
+            .Failed => return false,
+            .Blocked => break,
+            .Drained => (),
+        }
+    }
+    let writing = w.connections[at].unsent() > 0
+    let reading = w.connections[at].unsent() < READ_PAUSE
+    if writing != w.connections[at].writing || reading != w.connections[at].reading {
+        w.connections[at].writing = writing
+        w.connections[at].reading = reading
+        let interest = std.sys.Interest.empty()
+        if reading { interest = interest.with(.Readable) }
+        if writing { interest = interest.with(.Writable) }
+        try {
+            std.sys.Poll.modify(mut w.poll, w.connections[at].fd, token(FIRST_CONNECTION + at), interest)?
+        } catch {
+            std.sys.IoError { .. } => return false
+        }
+    }
+    true
+}
+
+fn Worker.add(mut w: Worker, fd: i32) needs { std.sys.Net, std.sys.Poll } {
+    let at = w.connections.len()
+    if (try w.free.pop()) is .Ok(place) {
+        at = place
+        w.connections[at] = Connection.new(fd)
+    } else {
+        w.connections.push(Connection.new(fd))
+    }
+    if !watch(mut w.poll, fd, FIRST_CONNECTION + at) || !w.write(at) { w.close(at) }
+}
+
+fn Worker.close(mut w: Worker, at: u64) needs { std.sys.Net, std.sys.Poll } {
+    let fd = w.connections[at].fd
+    std.sys.Poll.deregister(mut w.poll, fd) ?? ()
+    close(fd)
+    w.connections[at] = Connection.new(-1)
+    w.free.push(at)
+}
+
+// ---------------------------------------------------------------------------
+// System calls on borrowed descriptors
+// ---------------------------------------------------------------------------
+
+fn token(raw: u64) -> std.sys.Token { std.sys.Token { raw } }
+
+fn watch(mut poll: std.sys.Poller, fd: i32, raw: u64) -> bool needs { std.sys.Poll } {
+    try {
+        std.sys.Poll.register(mut poll, fd, token(raw), std.sys.Interest.of(.Readable))?
+        true
+    } catch {
+        std.sys.IoError { .. } => false
+    }
+}
+
+fn would_block(error: std.sys.IoError) -> bool {
+    let code = http.errno_of(error)
+    code == std.os.EAGAIN || code == std.os.EINTR
+}
+
+fn receive_from(fd: i32, mut into: std.bytes.Bytes) -> Result<u64, std.sys.IoError> needs { std.sys.Net } {
+    let socket = std.os.from_raw(fd)
+    let n: Result<u64, std.sys.IoError> = try { .Ok(std.sys.Net.recv_upto(socket, mut into, READ_SIZE)?) } catch { e => .Err(e) }
+    let _ = std.os.into_raw(move socket)
+    n
+}
+
+fn send(fd: i32, bytes: std.bytes.Bytes, from: u64) -> Result<u64, std.sys.IoError> needs { std.sys.Net } {
+    let socket = std.os.from_raw(fd)
+    let n: Result<u64, std.sys.IoError> = try { .Ok(std.sys.Net.send_from(socket, bytes, from)?) } catch { e => .Err(e) }
+    let _ = std.os.into_raw(move socket)
+    n
+}
+
+fn accept(listener: std.os.Fd) -> Result<i32, std.sys.IoError> needs { std.sys.Net } {
+    try {
+        let client = std.sys.Net.accept_nonblocking(listener)?
+        .Ok(std.os.into_raw(move client))
+    } catch { e => .Err(e) }
+}
+
+fn close(fd: i32) needs { std.sys.Net } { std.sys.Net.close(std.os.from_raw(fd)) ?? () }
+
+// ---------------------------------------------------------------------------
+// Threads
+// ---------------------------------------------------------------------------
+
+/// How worker 0 tells another worker to look in its inbox.
+struct Peer {
+    worker: u64
+    waker: std.sys.Waker
+}
+
+fn Peer.release(move p: Peer) {
+    let Peer { waker, .. } = move p
+    waker.release()
+}
+
+/// `inboxes` holds connections on their way from the listener to the worker that will serve them.
+fn post(inboxes: std.sync.Shared<std.sync.Mutex<Vec<Vec<i32>>>>, worker: u64, fd: i32) {
+    std.sync.Shared.with_mutex<Vec<Vec<i32>>, ()>(inboxes, |mut boxes: Vec<Vec<i32>>| { boxes[worker].push(fd) })
+}
+
+fn collect(inboxes: std.sync.Shared<std.sync.Mutex<Vec<Vec<i32>>>>, worker: u64) -> Vec<i32> {
+    std.sync.Shared.with_mutex<Vec<Vec<i32>>, Vec<i32>>(inboxes, |mut boxes: Vec<Vec<i32>>| -> Vec<i32> {
+        std.mem.take(mut boxes[worker])
+    })
+}
+
+/// Accepts every waiting connection and deals them out to all workers in turn.
+fn Worker.accept(
+    mut w: Worker, listener: std.os.Fd, inboxes: std.sync.Shared<std.sync.Mutex<Vec<Vec<i32>>>>, peers: Vec<Peer>, mut next: u64,
+) needs { std.sys.Net, std.sys.Poll } {
+    let workers = peers.len_linear() + 1
+    // Any other error than "none left" is about one connection, or passes; the poller asks again.
+    while accept(listener) is .Ok(fd) {
+        let worker = next % workers
+        next += 1
+        if worker == 0 {
+            w.add(fd)
+        } else {
+            post(inboxes, peers[worker - 1].worker, fd)
+            peers[worker - 1].waker.wake()
+        }
+    }
+}
+
+fn Worker.run(
+    mut w: Worker, me: u64, listener: std.os.Fd, inboxes: std.sync.Shared<std.sync.Mutex<Vec<Vec<i32>>>>, peers: Vec<Peer>,
+) needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let events: Vec<std.sys.PollEvent> = Vec.with_capacity(256)
+    let next: u64 = 0
+    loop {
+        let count = std.sys.Poll.wait(mut w.poll, mut events, .None)?
+        for e in 0..count {
+            let event = events[e]
+            let raw = event.token.raw
+            if raw == STOP { return }
+            if raw == LISTENER {
+                w.accept(listener, inboxes, peers, mut next)
+            } else if raw == std.sys.WAKE_TOKEN.raw {
+                for fd in collect(inboxes, me) { w.add(fd) }
+            } else {
+                let at = raw - FIRST_CONNECTION
+                if w.connections[at].fd < 0 { continue }
+                let open = !(event.readable || event.hangup || event.error) || w.read(at)
+                if !open || !w.write(at) { w.close(at) }
+            }
+        }
+    }
+}
+
+/// Serves until `stop` becomes readable. Worker 0 also accepts.
+fn serve_worker(
+    me: u64, workers: u64, listener: std.os.Fd, stop: i32, inboxes: std.sync.Shared<std.sync.Mutex<Vec<Vec<i32>>>>, ready: std.sync.Channel<Peer>,
+) -> Counts needs { std.sys.Net, std.sys.Poll } fails { std.sys.IoError } {
+    let w = Worker { poll: std.sys.Poll.open()? }
+    defer std.sys.Poll.close(mut w.poll) ?? ()
+    std.sys.Poll.register(mut w.poll, stop, token(STOP), std.sys.Interest.of(.Readable))?
+    let peers: Vec<Peer> = Vec.new_linear()
+    defer std.Vec.drain_with<Peer>(move peers, |move peer: Peer| { peer.release() })
+    if me == 0 {
+        for _ in 1..workers { peers.push_linear(ready.recv() ?? break) }
+        std.sys.Poll.register(mut w.poll, listener.borrow().raw_fd(), token(LISTENER), std.sys.Interest.of(.Readable))?
+    } else {
+        match ready.send(Peer { worker: me, waker: w.poll.waker(std.sys.WAKE_TOKEN)? }) {
+            .Ok(_) => (),
+            .Err(.Full(peer)) => peer.release(),
+            .Err(.Closed(peer)) => peer.release(),
+        }
+    }
+    w.run(me, listener, inboxes, peers)?
+    w.counts
+}
+
+/// A server that has lost one of its threads is no use, so any failure here ends the process.
+fn serve_or_exit(
+    me: u64, workers: u64, listener: std.os.Fd, stop: i32,
+    inboxes: std.sync.Shared<std.sync.Mutex<Vec<Vec<i32>>>>, ready: std.sync.Channel<Peer>,
+) -> Counts needs { std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Stdio } {
+    try {
+        serve_worker(me, workers, listener, stop, inboxes, ready)?
+    } catch {
+        std.sys.IoError { kind, .. } => {
+            std.sys.Stdio.eprintln("grpc-stream: $kind")
+            std.sys.Process.exit(1)
+            Counts {}
+        }
+    }
+}
+
+/// Serves `listener` on as many threads as there are CPUs, until `stop` becomes readable.
+pub fn serve(listener: std.os.Fd, stop: i32) -> Counts
+    needs { std.sys.Net, std.sys.Poll, std.sys.Process, std.sys.Stdio, std.tasks.Tasks } {
+    let workers = std.tasks.Tasks.width()
+    let boxes: Vec<Vec<i32>> = [[] for _ in 0..workers]
+    let inboxes = std.sync.Shared.new_mutex<Vec<Vec<i32>>>(move boxes)
+    defer std.sync.Shared.release_mutex<Vec<Vec<i32>>>(move inboxes)
+    let ready: std.sync.Channel<Peer> = std.sync.Channel.new<Peer>(0)
+    defer ready.close_drain(|move peer: Peer| { peer.release() })
+    scope {
+        let tasks: Vec<std.tasks.Task<Counts, std.tasks.NoError>> = Vec.new_linear()
+        for i in 1..workers {
+            let task: std.tasks.Task<Counts, std.tasks.NoError> = fork {
+                serve_or_exit(i, workers, listener, stop, inboxes, ready)
+            }
+            tasks.push_linear(move task)
+        }
+        let total = serve_or_exit(0, workers, listener, stop, inboxes, ready)
+        for task in move tasks {
+            let counts = std.tasks.Task.join_ok<Counts>(move task)
+            total.calls += counts.calls
+            total.succeeded += counts.succeeded
+        }
+        total
+    }
+}

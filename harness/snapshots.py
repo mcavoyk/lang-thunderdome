@@ -49,6 +49,9 @@ def render_markdown(snapshot: dict[str, Any]) -> str:
     ch = snapshot["challenge"]
     workload_mod = get_workload(ch["workload"])
     headers, aligns, rows = workload_mod.render_markdown_columns(snapshot)
+    for row, record in zip(rows, snapshot["contenders"]):
+        if reason := record.get("failed"):
+            row[0] += " — failed: " + " ".join(reason.split()).replace("|", "\\|")
 
     dates = [c.get("measured_at_utc") or snapshot["timestamp_utc"] for c in snapshot["contenders"]]
     mixed = len(set(dates)) > 1
@@ -320,7 +323,10 @@ def compare(published: dict[str, Any] | None, candidate: dict[str, Any]) -> str:
         if old == record:
             unchanged.append(record["id"])
             continue
-        lines += ["", f"{record['name']} ({record['id']})" + ("" if old else " [new row]"), header]
+        lines += ["", f"{record['name']} ({record['id']})" + ("" if old else " [new row]")]
+        if record.get("failed"):
+            lines.append(f"  failed: {record['failed']}")
+        lines.append(header)
         lines += _metric_table(old, record, workload, module, record["id"] in drifted)
     if unchanged:
         lines += ["", f"Carried over unchanged (not compared): {', '.join(unchanged)}"]

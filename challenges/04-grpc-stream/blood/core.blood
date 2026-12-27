@@ -1,0 +1,106 @@
+/// The numeric rules of SPEC.md section 3. No I/O and no allocation.
+namespace app.core
+
+pub const MAX_CENTS: i64 = 100_000_000
+pub const MAX_USER: u64 = 1_000_000_000
+pub const FNV0: u64 = 0xCBF29CE484222325
+
+@derive(Copy, Eq, Show)
+pub enum Problem { Invalid, NotFound, Precondition }
+
+/// The SplitMix64 step.
+@overflow(wrap)
+pub fn mix(seed: u64) -> u64 {
+    let x = seed + 0x9E3779B97F4A7C15
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EB
+    x ^ (x >> 31)
+}
+
+/// Continues a 64-bit FNV-1a hash.
+@overflow(wrap)
+pub fn fnv(start: u64, data: [u8]) -> u64 {
+    let hash = start
+    for b in data { hash = (hash ^ b.to_u64()) * 0x100000001B3 }
+    hash
+}
+
+pub fn check_user(id: u64) fails { Problem } {
+    if id == 0 { fail .Invalid }
+    if id > MAX_USER { fail .NotFound }
+}
+
+fn check_cents(cents: i64) fails { Problem } {
+    if cents < 0 || cents > MAX_CENTS { fail .Invalid }
+}
+
+@derive(Copy, Eq, Show)
+pub struct Totals { pub subtotal: i64, pub discount: i64, pub tax: i64, pub total: i64 }
+
+/// Adds up lines, then discounts, then tax. Callers check the line and discount counts.
+@derive(Copy)
+pub struct Cart { subtotal: i64 = 0, left: i64 = 0 }
+
+pub fn Cart.new() -> Cart { Cart {} }
+
+pub fn Cart.add_line(mut c: Cart, quantity: u32, cents: i64) fails { Problem } {
+    if quantity < 1 || quantity > 1000 { fail .Invalid }
+    check_cents(cents)?
+    c.subtotal += quantity.to_i64() * cents
+    c.left = c.subtotal
+}
+
+pub fn Cart.percent_off(mut c: Cart, bps: u32) fails { Problem } {
+    if bps > 10_000 { fail .Invalid }
+    c.left -= c.left * bps.to_i64() / 10_000
+}
+
+pub fn Cart.amount_off(mut c: Cart, cents: i64) fails { Problem } {
+    check_cents(cents)?
+    c.left -= std.num.min(c.left, cents)
+}
+
+pub fn Cart.totals(c: Cart, state: str) -> Totals {
+    let bps: i64 = if state == "CA" { 725 } else if state == "NY" { 400 } else if state == "TX" { 625 } else { 0 }
+    let tax = c.left * bps / 10_000
+    Totals { subtotal: c.subtotal, discount: c.subtotal - c.left, tax, total: c.left + tax }
+}
+
+pub fn check_change(change_bps: i32) fails { Problem } {
+    if change_bps < -10_000 || change_bps > 10_000 { fail .Invalid }
+}
+
+pub fn reprice(cents: i64, change_bps: i32) -> i64 fails { Problem } {
+    check_change(change_bps)?
+    check_cents(cents)?
+    cents * (10_000 + change_bps.to_i64()) / 10_000
+}
+
+/// The price after tick `i` of a walk.
+@overflow(wrap)
+pub fn next_price(price: i64, seed: u64, i: u64) -> i64 {
+    let step = (mix(seed + i) % 201).to_i64() - 100
+    std.num.clamp(price + step, 1, MAX_CENTS)
+}
+
+@derive(Copy, Eq, Show)
+pub struct Level { pub on_hand: i64, pub low: bool, pub checksum: u64 }
+
+/// The state of one SyncStock call.
+@derive(Copy)
+pub struct Stock { on_hand: [i64; 16] = [0i64; 16], checksum: u64 = 0, next: u32 = 0 }
+
+pub fn Stock.new() -> Stock { Stock {} }
+
+@overflow(wrap)
+pub fn Stock.apply(mut s: Stock, sequence: u32, warehouse: u32, delta: i32) -> Level fails { Problem } {
+    // CORE_EDIT_MARKER
+    if sequence != s.next || warehouse > 15 { fail .Invalid }
+    s.next += 1
+    let i = warehouse.to_u64()
+    s.on_hand[i] += delta.to_i64()
+    let on_hand = s.on_hand[i]
+    if on_hand < 0 { fail .Precondition }
+    s.checksum = mix(s.checksum ^ on_hand.to_u64() ^ sequence.to_u64())
+    Level { on_hand, low: on_hand < 10, checksum: s.checksum }
+}

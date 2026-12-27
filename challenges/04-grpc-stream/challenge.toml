@@ -12,7 +12,7 @@ footnotes = [
 ]
 
 [workload]
-runs = 5
+runs = 3
 server_cpus = 2
 client_cpus = 6
 h2load_version = "1.68.0"
@@ -128,3 +128,84 @@ build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build -
 edit_file = "shop-core/src/lib.rs"
 edit_marker = "// CORE_EDIT_MARKER"
 edit_replacement = "if warehouse == 1_000_000_000 + {nonce} { return Err(Error::NotFound); } // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "blood"
+name = "Blood 0.0.25"
+language = "blood"
+dir = "blood"
+notes = { library = "http, grpc and proto packages 0.0.25" }
+version_cmd = "blood --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "blood check && blood test"
+
+# Blood cannot build the libraries alone, so this builds everything and then deletes the objects
+# that hold code of this package, whose symbols start with `blood$app_`.
+[contenders.release]
+clean_cmd = '''
+objs=/tmp/thunderdome-04-blood-objs db=$PWD/.release-db
+rm -rf bin $db && mkdir -p bin &&
+BLOOD_CPU=generic BLOOD_OBJ_CACHE=$objs blood --db $db build app.main.main -o bin/shop-server &&
+own=$(grep -laF 'blood$app_' $objs/*.o) && rm $own && rm -rf bin $db'''
+build_cmd = "mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-04-blood-objs blood --db $PWD/.release-db build app.main.main -o bin/shop-server"
+artifacts = { app = "bin/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && blood check && blood build --dev app.main.main -o bin/shop-server-dev"
+check_cmd = "blood check"
+build_cmd = "blood build --dev app.main.main -o bin/shop-server-dev"
+edit_file = "core.blood"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if warehouse == 1000000000 + {nonce} { fail .NotFound } // CORE_EDIT_MARKER"
+
+
+# Both C++ contenders build the same source, as ftlc cannot compile gRPC C++ (see SPEC.md).
+
+[[contenders]]
+id = "cpp-filc"
+name = "C++ (Fil-C)"
+language = "cpp"
+dir = "cpp"
+notes = { library = "nghttp2 1.72.0, protobuf 3.21.12" }
+version_cmd = "fil++ --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "make -s -j8 CC=filcc CXX=fil++ CXXFLAGS=-O0 DEPS=deps-filc OUT=bin-filc-dev test"
+
+[contenders.release]
+clean_cmd = "make -s -j8 CC=filcc CXX=fil++ DEPS=deps-filc deps && rm -rf bin-filc"
+build_cmd = "make -s -j8 CC=filcc CXX=fil++ CXXFLAGS=-O3 LDFLAGS=-s DEPS=deps-filc OUT=bin-filc app"
+artifacts = { app = "bin-filc/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "make -s -j8 CC=filcc CXX=fil++ CXXFLAGS=-O0 DEPS=deps-filc OUT=bin-filc-dev app"
+build_cmd = "make -s -j8 CC=filcc CXX=fil++ CXXFLAGS=-O0 DEPS=deps-filc OUT=bin-filc-dev app"
+edit_file = "core.cpp"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if (warehouse == 1'000'000'000 + {nonce}) return Result::kNotFound; // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "cpp-ftlc"
+name = "C++ (ftlc)"
+language = "cpp"
+dir = "cpp"
+notes = { library = "nghttp2 1.72.0, protobuf 3.21.12" }
+version_cmd = "ftlc --version"
+safe = false
+targets = ["linux-x64"]
+test_cmd = "make -s -j8 CC=ftlc CXX=ftlc CXXFLAGS=-O0 DEPS=deps-ftlc OUT=bin-ftlc-dev test"
+
+[contenders.release]
+clean_cmd = "make -s -j8 CC=ftlc CXX=ftlc DEPS=deps-ftlc deps && rm -rf bin-ftlc"
+build_cmd = "make -s -j8 CC=ftlc CXX=ftlc CXXFLAGS=-O3 LDFLAGS=-s DEPS=deps-ftlc OUT=bin-ftlc app"
+artifacts = { app = "bin-ftlc/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "make -s -j8 CC=ftlc CXX=ftlc CXXFLAGS=-O0 DEPS=deps-ftlc OUT=bin-ftlc-dev app"
+build_cmd = "make -s -j8 CC=ftlc CXX=ftlc CXXFLAGS=-O0 DEPS=deps-ftlc OUT=bin-ftlc-dev app"
+edit_file = "core.cpp"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if (warehouse == 1'000'000'000 + {nonce}) return Result::kNotFound; // CORE_EDIT_MARKER"

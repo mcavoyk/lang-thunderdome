@@ -1,0 +1,400 @@
+/// The Shop service without its transport: checks messages, calls core and builds replies.
+namespace app.shop
+
+const SERVICE: str = "/arena.shop.v1.Shop/"
+const MAX_CATEGORY_DEPTH: u64 = 8
+const FRAME_HEADER: u64 = 5
+
+/// Streaming replies are made in batches of about this many bytes.
+pub const BATCH: u64 = 16_384
+
+const FIRST_NAMES: [str; 8] = ["Ada", "Bo", "Chidi", "Dana", "Elif", "Femi", "Grace", "Hiro"]
+const LAST_NAMES: [str; 8] = ["Ito", "Jones", "Khan", "Lopez", "Moreau", "Novak", "Okafor", "Park"]
+const CITIES: [str; 8] = ["Austin", "Boston", "Chicago", "Denver", "Fresno", "New York", "Portland", "Seattle"]
+const REGIONS: [str; 8] = ["TX", "MA", "IL", "CO", "CA", "NY", "OR", "WA"]
+const ADJECTIVES: [str; 8] = ["Bright", "Compact", "Durable", "Folding", "Heavy", "Light", "Quiet", "Smart"]
+const NOUNS: [str; 8] = ["Backpack", "Camera", "Desk", "Fan", "Kettle", "Lamp", "Mixer", "Speaker"]
+const COLORS: [str; 8] = ["amber", "black", "blue", "green", "grey", "red", "teal", "white"]
+
+@derive(Copy, Eq)
+pub enum Method {
+    GetUser, SearchProducts, QuoteCart, PlaceOrder, RepriceCatalog, WatchPrices, RecordEvents, SyncStock,
+}
+
+/// Whether the method answers with one message, once it has seen the whole request.
+pub fn Method.single_reply(m: Method) -> bool { m != .WatchPrices && m != .SyncStock }
+
+pub fn Method.from_path(path: str) -> Option<Method> {
+    if !path.starts_with(SERVICE) { return .None }
+    let name: view str = path[SERVICE.len()..path.len()]
+    if name == "GetUser" { .Some(.GetUser) }
+    else if name == "SearchProducts" { .Some(.SearchProducts) }
+    else if name == "QuoteCart" { .Some(.QuoteCart) }
+    else if name == "PlaceOrder" { .Some(.PlaceOrder) }
+    else if name == "RepriceCatalog" { .Some(.RepriceCatalog) }
+    else if name == "WatchPrices" { .Some(.WatchPrices) }
+    else if name == "RecordEvents" { .Some(.RecordEvents) }
+    else if name == "SyncStock" { .Some(.SyncStock) }
+    else { .None }
+}
+
+fn to_status(problem: app.core.Problem) -> grpc.Status {
+    match problem {
+        .Invalid => grpc.Status.invalid_argument("invalid argument"),
+        .NotFound => grpc.Status.not_found("not found"),
+        .Precondition => grpc.Status.failed_precondition("failed precondition"),
+    }
+}
+
+fn undecodable() -> grpc.Status { grpc.Status.internal("cannot decode the request message") }
+
+fn usd(cents: i64) -> arena.shop.v1.Money { arena.shop.v1.Money { cents, currency: "USD" } }
+
+/// Checks everything about a price except its amount, which core checks.
+fn price(money: Option<arena.shop.v1.Money>) -> i64 fails { app.core.Problem } {
+    let .Some(m) = money else { fail .Invalid }
+    if m.currency != "USD" { fail .Invalid }
+    m.cents
+}
+
+fn get_user(request: arena.shop.v1.GetUserRequest) -> arena.shop.v1.User fails { app.core.Problem } {
+    let id = request.user_id
+    app.core.check_user(id)?
+    let h = app.core.mix(id)
+    let first: view str = FIRST_NAMES[h % 8]
+    let last: view str = LAST_NAMES[(h >> 8) % 8]
+    let roles: Vec<str> = ["buyer"]
+    if (h >> 24) & 1 == 1 { roles.push("reviewer") }
+    if (h >> 25) & 1 == 1 { roles.push("seller") }
+    arena.shop.v1.User {
+        user_id: id,
+        name: "$first $last",
+        email: std.text.ascii_lower_str("$first.$last.$id@example.com"),
+        tier: arena.shop.v1.Tier.from_i32(1 + ((h >> 16) % 3).to_i32()),
+        roles,
+        created_ms: 1_600_000_000_000 + (h % 100_000_000_000).to_i64(),
+        address: if request.include_address { .Some(address(h)) } else { .None },
+    }
+}
+
+fn address(h: u64) -> arena.shop.v1.Address {
+    let place = (h >> 40) % 8
+    // 1 in front keeps the leading zeros.
+    let digits = "${100_000 + (h >> 44) % 100_000}"
+    arena.shop.v1.Address {
+        line1: "${1 + (h >> 32) % 999} Main St",
+        city: CITIES[place].clone(),
+        r#region: REGIONS[place].clone(),
+        postal_code: digits[1..6].clone(),
+        country: "US",
+    }
+}
+
+fn product_cents(p: u64) -> i64 { 100 + ((p >> 8) % 100_000).to_i64() }
+
+fn product(p: u64, category: str) -> arena.shop.v1.Product {
+    let sku = std.bytes.Bytes.with_capacity(12)
+    sku.push_str("SKU-")
+    sku.push_hex(p & 0xFFFF_FFFF, 8, .Upper)
+    let adjective: view str = ADJECTIVES[(p >> 32) % 8]
+    let noun: view str = NOUNS[(p >> 40) % 8]
+    let attributes: Vec<arena.shop.v1.Product_AttributesEntry> = [arena.shop.v1.Product_AttributesEntry { key: "color", value: COLORS[(p >> 48) % 8].clone() }]
+    if !category.is_empty() {
+        attributes.push(arena.shop.v1.Product_AttributesEntry { key: "category", value: category.clone() })
+    }
+    arena.shop.v1.Product {
+        sku: sku.to_str() ?? "",
+        title: "$adjective $noun",
+        price: .Some(usd(product_cents(p))),
+        dimensions: .Some(arena.shop.v1.Dimensions {
+            width_mm: (10 + (p >> 4) % 990).to_u32(),
+            height_mm: (10 + (p >> 14) % 990).to_u32(),
+            depth_mm: (10 + (p >> 24) % 990).to_u32(),
+            weight_kg: ((p >> 34) % 10_000).to_f64() / 8.0,
+        }),
+        attributes,
+    }
+}
+
+@overflow(wrap)
+fn search_products(request: arena.shop.v1.SearchProductsRequest) -> arena.shop.v1.SearchProductsResponse
+    fails { app.core.Problem } {
+    let page_size = request.page_size.to_u64()
+    if request.query.is_empty() || request.query.len() > 100 || page_size < 1 || page_size > 100 { fail .Invalid }
+    let q = app.core.fnv(app.core.FNV0, request.query)
+    let total = 20 + q % 180
+    let start = request.page.to_u64() * page_size
+    let end = start + page_size
+    let products: Vec<arena.shop.v1.Product> = []
+    let i = start
+    while i < end && i < total {
+        let p = app.core.mix(q + i)
+        if product_cents(p) <= (request.max_cents ?? std.i64.MAX) { products.push(product(p, request.category)) }
+        i += 1
+    }
+    arena.shop.v1.SearchProductsResponse {
+        products,
+        total: total.to_u32(),
+        next_page: if end < total { request.page + 1 } else { 0 },
+    }
+}
+
+fn totals(cart: arena.shop.v1.Cart) -> app.core.Totals fails { app.core.Problem } {
+    if cart.lines.len() < 1 || cart.lines.len() > 1000 || cart.discounts.len() > 10 { fail .Invalid }
+    let sum = app.core.Cart.new()
+    for line in cart.lines { sum.add_line(line.quantity, price(line.unit_price)?)? }
+    for discount in cart.discounts {
+        match discount.kind {
+            .Some(.PercentBps(bps)) => sum.percent_off(bps)?,
+            .Some(.AmountOff(money)) => {
+                if money.currency != "USD" { fail .Invalid }
+                sum.amount_off(money.cents)?
+            }
+            .None => fail .Invalid,
+        }
+    }
+    match cart.ship_to {
+        .Some(to) => sum.totals(to.r#region),
+        .None => sum.totals(""),
+    }
+}
+
+fn quote_of(t: app.core.Totals) -> arena.shop.v1.Quote {
+    arena.shop.v1.Quote {
+        subtotal: .Some(usd(t.subtotal)),
+        discount: .Some(usd(t.discount)),
+        tax: .Some(usd(t.tax)),
+        total: .Some(usd(t.total)),
+    }
+}
+
+fn payment_label(payment: Option<arena.shop.v1.Payment>) -> str fails { app.core.Problem } {
+    let .Some(p) = payment else { fail .Invalid }
+    match p.method {
+        .Some(.CardLast4(digits)) => {
+            if digits.len() != 4 { fail .Invalid }
+            for i in 0..4 { if digits.byte(i) < '0' || digits.byte(i) > '9' { fail .Invalid } }
+            "card ****$digits"
+        }
+        .Some(.WalletToken(token)) => {
+            if token.is_empty() { fail .Invalid }
+            "wallet"
+        }
+        .None => fail .Invalid,
+    }
+}
+
+fn little_endian(data: [u8]) -> u64 {
+    let value: u64 = 0
+    for i in 0..8 { value = value | (data[i].to_u64() << (8 * i)) }
+    value
+}
+
+fn place_order(request: arena.shop.v1.PlaceOrderRequest) -> arena.shop.v1.Order fails { app.core.Problem } {
+    let .Some(cart) = request.cart else { fail .Invalid }
+    let t = totals(cart)?
+    let label = payment_label(request.payment)?
+    let key: [u8] = request.idempotency_key.view_of()
+    if key.len() != 16 { fail .Invalid }
+    app.core.check_user(request.user_id)?
+    if t.total > app.core.MAX_CENTS { fail .Precondition }
+    let halves = little_endian(key[0..8]) ^ little_endian(key[8..16])
+    arena.shop.v1.Order {
+        order_id: app.core.mix(request.user_id ^ t.total.to_u64() ^ halves),
+        user_id: request.user_id,
+        status: .Placed,
+        r#quote: .Some(quote_of(t)),
+        payment_label: label,
+    }
+}
+
+@derive(Copy)
+struct Repriced { count: u32 = 0, total: i64 = 0 }
+
+/// Updates prices in place and adds the products to `sum`.
+fn reprice(mut categories: Vec<arena.shop.v1.Category>, change_bps: i32, depth: u64, mut sum: Repriced)
+    fails { app.core.Problem } {
+    if categories.len() > 0 && depth > MAX_CATEGORY_DEPTH { fail .Invalid }
+    for i in 0..categories.len() {
+        for j in 0..categories[i].products.len() {
+            let cents = app.core.reprice(price(categories[i].products[j].price)?, change_bps)?
+            categories[i].products[j].price = .Some(usd(cents))
+            sum.count += 1
+            sum.total += cents
+        }
+        reprice(mut categories[i].children, change_bps, depth + 1, mut sum)?
+    }
+}
+
+@overflow(wrap)
+fn reprice_catalog(move request: arena.shop.v1.RepriceCatalogRequest) -> arena.shop.v1.Catalog
+    fails { app.core.Problem } {
+    let change_bps = request.change_bps
+    let .Some(catalog) = move request.catalog else { fail .Invalid }
+    app.core.check_change(change_bps)?
+    let sum = Repriced {}
+    reprice(mut catalog.categories, change_bps, 1, mut sum)?
+    catalog.revision += 1
+    catalog.product_count = sum.count
+    catalog.total = .Some(usd(sum.total))
+    catalog
+}
+
+/// Writes the five bytes in front of every gRPC message.
+fn frame(mut replies: proto.Writer, size: u64) {
+    replies.raw([0u8, (size >> 24).to_u8(), (size >> 16).to_u8(), (size >> 8).to_u8(), size.to_u8()])
+}
+
+/// One call. Replies are appended to `replies`, framed and ready to send.
+pub struct Call {
+    pub method: Method
+    messages: u64 = 0
+    /// The only message of a call that takes one.
+    request: Vec<u8> = []
+    watch: arena.shop.v1.WatchPricesRequest = arena.shop.v1.WatchPricesRequest {}
+    next: u32 = 0
+    price: i64 = 0
+    summary: arena.shop.v1.EventSummary = arena.shop.v1.EventSummary {}
+    stock: app.core.Stock = app.core.Stock.new()
+}
+
+pub fn Call.new(method: Method) -> Call {
+    let call = Call { method }
+    if method == .RecordEvents {
+        call.summary.checksum = app.core.FNV0
+        call.summary.kind_counts = [0u32, 0u32, 0u32]
+    }
+    call
+}
+
+/// Handles the next request message.
+pub fn Call.message(mut c: Call, move data: Vec<u8>, mut replies: proto.Writer) fails { grpc.Status } {
+    match c.method {
+        .SyncStock => c.sync_stock(data, mut replies)?,
+        .RecordEvents => c.record_event(data)?,
+        _ => {
+            if c.messages > 0 { fail grpc.Status.internal("more than one request message") }
+            c.request = move data
+        }
+    }
+    c.messages += 1
+}
+
+/// Called after the last message, again and again until it answers `true`: the call succeeded.
+pub fn Call.finish(mut c: Call, mut replies: proto.Writer) -> bool fails { grpc.Status } {
+    match c.method {
+        .SyncStock => { return true }
+        .RecordEvents => {
+            frame(mut replies, c.summary.encoded_len())
+            c.summary.write(mut replies)
+            return true
+        }
+        _ => if c.messages == 0 { fail grpc.Status.internal("no request message") },
+    }
+    try {
+        if c.method == .WatchPrices {
+            c.watch_prices(mut replies)?
+        } else {
+            unary(c.method, c.request, mut replies)?
+            true
+        }
+    } catch {
+        app.core.Problem.Invalid => fail to_status(.Invalid),
+        app.core.Problem.NotFound => fail to_status(.NotFound),
+        app.core.Problem.Precondition => fail to_status(.Precondition),
+        proto.Error { .. } => fail undecodable(),
+    }
+}
+
+fn unary(method: Method, data: [u8], mut replies: proto.Writer) fails { app.core.Problem, proto.Error } {
+    let options = proto.Options {}
+    match method {
+        .GetUser => {
+            let reply = get_user(arena.shop.v1.GetUserRequest.decode(data, options)?)?
+            frame(mut replies, reply.encoded_len())
+            reply.write(mut replies)
+        }
+        .SearchProducts => {
+            let reply = search_products(arena.shop.v1.SearchProductsRequest.decode(data, options)?)?
+            frame(mut replies, reply.encoded_len())
+            reply.write(mut replies)
+        }
+        .QuoteCart => {
+            let reply = quote_of(totals(arena.shop.v1.Cart.decode(data, options)?)?)
+            frame(mut replies, reply.encoded_len())
+            reply.write(mut replies)
+        }
+        .PlaceOrder => {
+            let reply = place_order(arena.shop.v1.PlaceOrderRequest.decode(data, options)?)?
+            frame(mut replies, reply.encoded_len())
+            reply.write(mut replies)
+        }
+        .RepriceCatalog => {
+            let reply = reprice_catalog(arena.shop.v1.RepriceCatalogRequest.decode(data, options)?)?
+            frame(mut replies, reply.encoded_len())
+            reply.write(mut replies)
+        }
+        .WatchPrices | .RecordEvents | .SyncStock => (),
+    }
+}
+
+/// Appends about one batch of ticks. Answers whether that was the last one.
+fn Call.watch_prices(mut c: Call, mut replies: proto.Writer) -> bool fails { app.core.Problem, proto.Error } {
+    if c.next == 0 {
+        c.watch = arena.shop.v1.WatchPricesRequest.decode(c.request, proto.Options {})?
+        c.price = c.watch.start_cents
+        if c.watch.sku.is_empty() || c.price < 1 || c.price > app.core.MAX_CENTS || c.watch.count < 1
+            || c.watch.count > 100_000 { fail .Invalid }
+    }
+    let limit = replies.len() + BATCH
+    while c.next < c.watch.count && replies.len() < limit {
+        let price = app.core.next_price(c.price, c.watch.seed, c.next.to_u64())
+        let tick = arena.shop.v1.PriceTick {
+            sequence: c.next,
+            price: .Some(usd(price)),
+            change_cents: (price - c.price).to_i32(),
+        }
+        frame(mut replies, tick.encoded_len())
+        tick.write(mut replies)
+        c.price = price
+        c.next += 1
+    }
+    c.next == c.watch.count
+}
+
+fn Call.record_event(mut c: Call, data: [u8]) fails { grpc.Status } {
+    let event = try { arena.shop.v1.Event.decode(data, proto.Options {})? } catch {
+        proto.Error { .. } => fail undecodable(),
+    }
+    let kind: u64 = match event.kind {
+        .View => 0,
+        .Click => 1,
+        .Purchase => 2,
+        .Unspecified | .Unknown(_) => fail to_status(.Invalid),
+    }
+    if event.sequence != c.summary.count { fail to_status(.Invalid) }
+    c.summary.count += 1
+    c.summary.payload_bytes += event.payload.len()
+    c.summary.checksum = app.core.fnv(c.summary.checksum, event.payload)
+    c.summary.value_sum += event.value
+    c.summary.kind_counts[kind] += 1
+}
+
+fn Call.sync_stock(mut c: Call, data: [u8], mut replies: proto.Writer) fails { grpc.Status } {
+    let update = try { arena.shop.v1.StockUpdate.decode(data, proto.Options {})? } catch {
+        proto.Error { .. } => fail undecodable(),
+    }
+    if update.sku.is_empty() { fail to_status(.Invalid) }
+    let level = try { c.stock.apply(update.sequence, update.warehouse, update.delta)? } catch {
+        problem => fail to_status(problem),
+    }
+    let reply = arena.shop.v1.StockLevel {
+        sequence: update.sequence,
+        sku: move update.sku,
+        on_hand: level.on_hand,
+        low: level.low,
+        checksum: level.checksum,
+    }
+    frame(mut replies, reply.encoded_len())
+    reply.write(mut replies)
+}
