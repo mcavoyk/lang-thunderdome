@@ -13,6 +13,7 @@ import statistics
 import subprocess
 import tempfile
 import time
+from bisect import bisect_right
 from pathlib import Path
 from typing import Any
 
@@ -146,11 +147,23 @@ def check_counts(counts: dict[str, int], sent: int) -> None:
         raise Rejected(f"the server counted {counts['calls']:,} calls, but {sent:,} were sent")
 
 
-def _number(pattern: str, text: str) -> int:
+def _find(pattern: str, text: str) -> re.Match[str]:
     match = re.search(pattern, text)
     if not match:
         raise RuntimeError(f"Unexpected h2load output, no match for {pattern!r}:\n{text[-2000:]}")
-    return int(match[1])
+    return match
+
+
+def full_load_end(starts: list[int], ends: list[int], slots: int) -> int | None:
+    """The last time at which `slots` calls were in flight, from sorted start and end times.
+
+    Calls are divided between connections in advance. Once one connection has made all of its
+    calls, the load is lighter, and it never reaches `slots` again.
+    """
+    for i in range(len(starts) - 1, -1, -1):
+        if i + 1 - bisect_right(ends, starts[i]) >= slots:
+            return starts[i]
+    return None
 
 
 def percentile(ordered: list[int], fraction: float) -> int:
@@ -186,10 +199,10 @@ def run_load(
         calls = [tuple(map(int, line.split("\t")[:3])) for line in log.read_text().splitlines()]
 
     report = client.stdout.decode()
-    succeeded = _number(r"(\d+) succeeded", report)
+    succeeded = int(_find(r"(\d+) succeeded", report)[1])
     if succeeded != requests or len(calls) != requests or any(status != 200 for _, status, _ in calls):
         raise Rejected(f"only {succeeded:,} of {requests:,} calls finished with HTTP 200")
-    received = _number(r"headers \(space savings [^)]*\), \S+ \((\d+)\) data", report)
+    received = int(_find(r"headers \(space savings [^)]*\), \S+ \((\d+)\) data", report)[1])
     if received != requests * size["reply_bytes"]:
         raise Rejected(f"{received:,} reply bytes received, but {requests * size['reply_bytes']:,} expected")
     client_load = (client.user_s + client.sys_s) / (client.wall_s * min(threads, len(cpus)))
@@ -199,14 +212,28 @@ def run_load(
             "so it may have held the server back"
         )
 
-    elapsed_s = (max(start + took for start, _, took in calls) - min(start for start, _, _ in calls)) / 1e6
-    latencies = sorted(took for _, _, took in calls)
+    starts = sorted(start for start, _, _ in calls)
+    ends = sorted(start + took for start, _, took in calls)
+    # Start times come from the system clock, which can be corrected during a run.
+    elapsed_s = (ends[-1] - starts[0]) / 1e6
+    number, unit = _find(r"finished in ([\d.]+)(us|ms|s),", report).groups()
+    reported_s = float(number) * {"us": 1e-6, "ms": 1e-3, "s": 1}[unit]
+    if abs(elapsed_s - reported_s) > 0.01 * reported_s + 0.02:
+        raise Rejected(f"the calls span {elapsed_s:.3f} s, but h2load reports {reported_s:.3f} s; did the clock change?")
+
+    slots = load["connections"] * load["calls_per_connection"]
+    full_until = full_load_end(starts, ends, slots)
+    if full_until is None or full_until == starts[0]:
+        raise Rejected(f"{slots} calls were never in flight at once")
+    full_s = (full_until - starts[0]) / 1e6
+    latencies = sorted(took for start, _, took in calls if start <= full_until)
     return {
-        "rate": round(requests * size["messages"] / elapsed_s, 1),
+        "rate": round(bisect_right(ends, full_until) * size["messages"] / full_s, 1),
         "p50_us": percentile(latencies, 0.5),
         "p99_us": percentile(latencies, 0.99),
         "p999_us": percentile(latencies, 0.999),
         "elapsed_s": round(elapsed_s, 3),
+        "full_load_s": round(full_s, 3),
         "server_cpus_used": round(server_cpu_s / client.wall_s, 2),
         "client_load": round(client_load, 3),
     }
@@ -255,13 +282,16 @@ def run_workload(
 ) -> dict[str, dict[str, Any]]:
     workload = challenge_cfg["workload"]
     runs = runs_override if runs_override is not None else int(workload["runs"])
-    generated = CHALLENGES_DIR / challenge_cfg["challenge"]["id"] / "generated"
+    cdir = CHALLENGES_DIR / challenge_cfg["challenge"]["id"]
+    generated = cdir / "generated"
     results: dict[str, dict[str, Any]] = {}
 
     print(f"\n=== 3. GRPC SERVER (median of {runs} runs) ===")
     with Launcher() as launcher:
         for c in all_contenders:
-            print(f"  {c['name']}")
+            print(f"  {c['name']}", flush=True)
+            # The checks below can't see a wrong reply of the right size, so compare contents first.
+            test_contender(challenge_cfg, cdir, c, contender_artifacts[c["id"]])
             loads = {}
             for load in workload["loads"]:
                 try:
@@ -299,16 +329,16 @@ def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[s
     has_runtime = any(c.get("runtime") for c in snapshot["contenders"])
     loads = snapshot["workload"]["loads"] if has_runtime else []
 
-    headers = ["Target", "Safe"]
+    headers = ["Target", "Library", "Safe"]
     for load in loads:
         label = load["label"]
         headers += [f"{label} (min–max)", f"{label} p50 / p99 / p99.9", f"{label} peak RSS"]
     headers += ["Binary (rel)", "Clean build", "Dev 1-line inc"]
-    aligns = [":---", ":---:"] + ["---:"] * (len(headers) - 2)
+    aligns = [":---", ":---", ":---:"] + ["---:"] * (len(headers) - 3)
 
     rows: list[list[str]] = []
     for c in snapshot["contenders"]:
-        row = [f"**{c['name']}**", "yes" if c.get("safe", True) else "no*"]
+        row = [f"**{c['name']}**", (c.get("notes") or {}).get("library", "—"), "yes" if c.get("safe", True) else "no*"]
         for load in loads:
             result = ((c.get("runtime") or {}).get("loads") or {}).get(load["id"])
             if not result:

@@ -44,7 +44,7 @@ mise run test-harness                        # harness unit tests
 ## Upgrading a toolchain
 
 1. Install it, and read its release notes for migrations.
-2. Update the version in `name` and `hash_map` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
+2. Update the version in `name`, `hash_map` and `notes.library` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
 3. Refresh lockfiles.
 4. Run tests, then full benchmarks for every challenge, `accept` them, and commit the regenerated `results/`.
 5. Re-check any affected `findings/`. Each records the version it was measured on, so don't bump that version without re-measuring.

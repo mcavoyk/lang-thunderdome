@@ -31,7 +31,8 @@ while True:
     listener.accept()[0].close()
 """
 
-# Call i takes i+1 µs and starts at i µs, so the run lasts 2n-1 µs.
+# 8 calls are always in flight and one ends every 10 µs, so each takes 80 µs. The last 10 calls
+# are the exception: they run one at a time and take 1 µs.
 H2LOAD = """#!{python}
 import os, sys, time
 if sys.argv[1:] == ["--version"]:
@@ -39,15 +40,21 @@ if sys.argv[1:] == ["--version"]:
     sys.exit()
 n = int(sys.argv[sys.argv.index("-n") + 1])
 size, status = int(os.environ["FAKE_REPLY_BYTES"]), int(os.environ["FAKE_HTTP_STATUS"])
+missing, jump = int(os.environ["FAKE_MISSING"]), int(os.environ["FAKE_CLOCK_JUMP_US"])
 end = time.monotonic() + 0.4
 while os.environ["FAKE_BUSY"] == "1" and time.monotonic() < end:
     pass
 if os.environ["FAKE_BUSY"] == "0":
     time.sleep(0.4)
 with open(sys.argv[sys.argv.index("--log-file") + 1], "w") as log:
-    for i in range(n):
-        log.write(f"{{1_000_000 + i}}\\t{{status}}\\t{{i + 1}}\\n")
-print(f"requests: {{n}} total, {{n}} started, {{n}} done, {{n}} succeeded, 0 failed, 0 errored, 0 timeout")
+    for i in range(n - int(os.environ["FAKE_LOG_MISSING"])):
+        clock = 1_000_000 + (jump if i > n // 2 else 0)
+        if i < n - 10:
+            log.write(f"{{clock + max(0, i - 7) * 10}}\\t{{status}}\\t{{80 if i > 7 else 80 - (7 - i) * 10}}\\n")
+        else:
+            log.write(f"{{clock + (n + i) * 10}}\\t{{status}}\\t1\\n")
+print(f"finished in {{(2 * n - 1) / 100:.2f}}ms, 1.00 req/s, 1.00MB/s")
+print(f"requests: {{n}} total, {{n}} started, {{n}} done, {{n - missing}} succeeded, {{missing}} failed, 0 errored")
 print(f"traffic: 1.0MB (99) total, 1.0KB (77) headers (space savings 93.55%), 1.0MB ({{n * size}}) data")
 """
 
@@ -82,6 +89,9 @@ class Measure(unittest.TestCase):
             "FAKE_REPLY_BYTES": REPLY_BYTES,
             "FAKE_HTTP_STATUS": 200,
             "FAKE_BUSY": 0,
+            "FAKE_MISSING": 0,
+            "FAKE_LOG_MISSING": 0,
+            "FAKE_CLOCK_JUMP_US": 0,
             **changes,
         }
         env = {**{k: str(v) for k, v in fake.items()}, "PATH": f"{self.dir}:{os.environ['PATH']}"}
@@ -94,8 +104,9 @@ class Measure(unittest.TestCase):
 
     def test_good_result_is_reported(self) -> None:
         result = self.measure()
-        self.assertEqual((result["p50_us"], result["p99_us"], result["p999_us"]), (500, 990, 999))
-        self.assertAlmostEqual(result["rate"], 2 * REQUESTS / 1999e-6, delta=1)  # 2 messages for each call
+        self.assertEqual((result["p50_us"], result["p99_us"], result["p999_us"]), (80, 80, 80))
+        # One call of 2 messages every 10 µs. The slower end of the run is left out.
+        self.assertAlmostEqual(result["rate"], 200_000, delta=500)
         self.assertEqual(len(result["runs"]), RUNS)
         self.assertGreater(result["peak_rss_mb"], 1)
 
@@ -111,8 +122,35 @@ class Measure(unittest.TestCase):
     def test_wrong_call_count_is_rejected(self) -> None:
         self.assertRejected("were sent", FAKE_CALLS=REQUESTS)
 
+    def test_unfinished_calls_are_rejected(self) -> None:
+        self.assertRejected("HTTP 200", FAKE_MISSING=1)
+        self.assertRejected("HTTP 200", FAKE_LOG_MISSING=1)
+
+    def test_clock_change_during_a_run_is_rejected(self) -> None:
+        self.assertRejected("did the clock change", FAKE_CLOCK_JUMP_US=1_000_000)
+
     def test_http_errors_are_rejected(self) -> None:
         self.assertRejected("HTTP 200", FAKE_HTTP_STATUS=503)
+
+
+class FullLoad(unittest.TestCase):
+    def test_ends_when_a_slot_stays_empty(self) -> None:
+        # Two slots: calls 0-10, 0-12, 10-20, 12-30, then only one at a time.
+        starts, ends = [0, 0, 10, 12, 30], [10, 12, 20, 30, 40]
+        self.assertEqual(grpc_stream.full_load_end(starts, ends, 2), 12)
+        self.assertIsNone(grpc_stream.full_load_end(starts, ends, 3))
+
+
+class ChecksFirst(unittest.TestCase):
+    def test_wrong_replies_stop_the_run_before_any_load(self) -> None:
+        cfg = {"challenge": {"id": "04-grpc-stream"}, "workload": WORKLOAD}
+        with (
+            mock.patch.object(grpc_stream, "test_contender", side_effect=RuntimeError("Wrong replies")),
+            mock.patch.object(grpc_stream, "_measure") as measure,
+            self.assertRaisesRegex(RuntimeError, "Wrong replies"),
+        ):
+            grpc_stream.run_workload(cfg, {"go": {"app": Path("unused")}}, [{"id": "go", "name": "Go"}], 1)
+        measure.assert_not_called()
 
 
 class Inputs(unittest.TestCase):

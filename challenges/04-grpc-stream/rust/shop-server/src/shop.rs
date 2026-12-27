@@ -338,8 +338,8 @@ impl Shop for Service {
         req: Request<Streaming<StockUpdate>>,
     ) -> Result<Response<Self::SyncStockStream>, Status> {
         let mut stock = Stock::default();
-        // The next update is only read when the transport asks for another reply, so a full
-        // receive window on the client also stops the reads.
+        // The next update is only read when the transport asks for another reply, so a
+        // slow reader also stops the reads.
         let levels = req
             .into_inner()
             .map(move |update| stock_level(&mut stock, update?).map_err(status));

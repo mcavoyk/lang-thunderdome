@@ -11,6 +11,7 @@ import argparse
 import json
 import queue
 import sys
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -207,6 +208,34 @@ def check_interactive(client: Client) -> None:
     client.check("SyncStock, one update at a time", (call.code() or OK, replies), (OK, reference.sync_stock(sent)))
 
 
+def check_stalled_reader(client: Client) -> None:
+    """Send far more than the buffers hold, without reading. The server must stop taking updates."""
+    sent = updates(*((i, i % 16, 1) for i in range(12_000)), sku="S" * 1000)
+    taken = 0
+
+    def feed() -> Any:
+        nonlocal taken
+        for update in sent:
+            yield update
+            taken += 1
+
+    rpc = client.channel.stream_stream(f"/{SERVICE}/SyncStock", pb.StockUpdate.SerializeToString, pb.StockLevel.FromString)
+    client.calls += 1
+    call = rpc(feed(), timeout=2 * TIMEOUT_S)
+    before = -1
+    while taken != before:  # until no update has been accepted for a while
+        before = taken
+        time.sleep(0.5)
+    if taken == len(sent):
+        client.problems.append(f"SyncStock, stalled reader: the server took all {taken} updates without waiting")
+    try:
+        replies = list(call)
+    except grpc.RpcError:
+        client.failed += 1
+        replies = []
+    client.check("SyncStock, reading again after a stall", (call.code(), replies), (OK, reference.sync_stock(sent)))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int, required=True)
@@ -221,6 +250,7 @@ def main() -> int:
             got = client.raw(method, [m.SerializeToString() for m in messages], reply_type)
             client.check(f"{method} case {i}", got, expected(rule, messages))
     check_interactive(client)
+    check_stalled_reader(client)
 
     for method, (reply_type, bad_text) in METHODS.items():
         for body in [*MALFORMED, *bad_text]:

@@ -316,7 +316,8 @@ func (Service) SyncStock(stream grpc.BidiStreamingServer[pb.StockUpdate, pb.Stoc
 		if err != nil {
 			return toStatus(err)
 		}
-		// Send waits while the client's receive window is full, which also stops the reads above.
+		// Once the reader falls behind and the send buffer is full, Send waits, which also stops
+		// the reads above.
 		if err := stream.Send(&pb.StockLevel{
 			Sequence: update.Sequence,
 			Sku:      update.Sku,

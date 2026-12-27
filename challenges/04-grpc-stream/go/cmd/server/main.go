@@ -20,7 +20,7 @@ import (
 )
 
 // counter counts calls when they arrive, before any decoding, and again when a handler
-// succeeds. The difference is every failed call, including those no handler ever saw.
+// succeeds. The difference is every failed call, including those refused before a handler runs.
 type counter struct {
 	calls, ok atomic.Uint64
 }

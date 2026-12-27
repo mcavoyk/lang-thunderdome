@@ -8,7 +8,7 @@ prepare_cmd = "uv run --quiet --frozen --project generator generator/generate.py
 cpus = 8
 reference_contender = "go"
 footnotes = [
-    "Latency is measured at full load: `h2load` starts a new call as soon as one finishes. For streaming it is the time for a whole stream of 200 messages.",
+    "Latency is measured at full load: `h2load` starts a new call as soon as one finishes. For streaming it is the time for a whole stream of 2,500 messages.",
 ]
 
 [workload]
@@ -37,9 +37,8 @@ warmup_requests = 100_000
 requests = 800_000
 request_sha256 = "86732c240320bcd45d7ae81e9c9b79132f7a0c050cd40dc31e95c4dffea24aa9"
 
-# A 1 KB window is about a sixth of one stream's replies, so the server has to wait for the
-# reader several times in every stream. Without a limit, Go is about 1.3 times faster and
-# Rust about 2.6 times.
+# A 1 KB window is about 1% of one stream's replies, so the server waits for the reader many
+# times in every stream.
 [[workload.loads]]
 id = "stream"
 label = "Streaming"
@@ -48,9 +47,9 @@ unit = "msg/s"
 connections = 8
 calls_per_connection = 8
 window_bits = 10
-warmup_requests = 5_000
-requests = 40_000
-request_sha256 = "51b5ad4374190e1d1d75fdf89eb15aa768c86cf76684614d02cbbdf6168cf64d"
+warmup_requests = 400
+requests = 5_000
+request_sha256 = "fa24a7f8d8642a64091707a0ad550edc5b84ba15daef91e26be77c1a6e7b1d61"
 
 [[workload.loads]]
 id = "large16"
@@ -88,7 +87,7 @@ id = "go"
 name = "Go 1.27"
 language = "go"
 dir = "go"
-grpc = "google.golang.org/grpc 1.86.0, google.golang.org/protobuf 1.36.12"
+notes = { library = "grpc-go 1.86.0, protobuf-go 1.36.12" }
 version_cmd = "go version"
 safe = true
 targets = ["linux-x64"]
@@ -112,7 +111,7 @@ id = "rust-llvm"
 name = "Rust (LLVM)"
 language = "rust"
 dir = "rust"
-grpc = "tonic 0.14.11, prost 0.14.6"
+notes = { library = "tonic 0.14.11, prost 0.14.6" }
 version_cmd = "rustc --version"
 safe = true
 targets = ["linux-x64"]

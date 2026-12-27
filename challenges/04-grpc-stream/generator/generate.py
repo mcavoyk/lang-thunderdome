@@ -19,7 +19,9 @@ import reference
 from schema import pb
 
 ROOT = Path(__file__).resolve().parent.parent
-STREAM_MESSAGES = 200
+# Enough that one stream's replies don't fit in the server's send buffers (64 KB in grpc-go), so
+# the handler itself has to wait for the reader.
+STREAM_MESSAGES = 2500
 
 
 def frame(messages: list[Any]) -> bytes:

@@ -16,7 +16,7 @@ shop-server --port <port>
 
 - Listen on `127.0.0.1:<port>` with cleartext HTTP/2 (`h2c`, prior knowledge). No TLS.
 - Serve `arena.shop.v1.Shop` from [`proto/shop.proto`](proto/shop.proto): 24 message types and 8 RPCs.
-- Count every call received and every call that did not end with gRPC status `OK`. This includes calls refused before any handler runs, such as unknown methods and requests that can't be decoded.
+- Count every well-formed gRPC call received, and every one the server did not end with status `OK`. This includes calls refused before any handler runs, such as unknown methods and requests that can't be decoded. Whether the reply then reached the client is for the client to check.
 - On `SIGTERM`, stop, print one line of JSON to stdout and exit with code 0. Print nothing else to stdout.
 
 ```json
@@ -113,7 +113,7 @@ The reply has `user_id`, `status` = `ORDER_STATUS_PLACED`, the `quote`, and `pay
 
 *Invalid:* `change_bps` is not from -10,000 to 10,000; `catalog` is missing; any product's `price` is not a valid price; categories nested more than 8 deep (a top-level category has depth 1).
 
-Return the same catalog with every price replaced by `cents * (10000 + change_bps) / 10000`, `revision` increased by 1 (wrapping), `product_count` set to the number of products at every depth, and `total` set to the sum of the new prices. Everything else is returned unchanged.
+Return the same catalog with every price replaced by `cents * (10000 + change_bps) / 10000`, `revision` increased by 1 (wrapping), `product_count` set to the number of products at every depth, and `total` set to the sum of the new prices. Everything else is returned unchanged, except that fields missing from the schema may be dropped. A library that refuses to decode very deep nesting may give `INTERNAL` instead.
 
 ### WatchPrices (server streaming)
 
@@ -173,10 +173,10 @@ Send each reply without waiting for later updates.
 
 - the full contents of every reply, for every RPC
 - the gRPC status of calls that break each rule, of malformed protobuf, and of an unknown method
-- that a two-way stream replies before the client has finished sending
+- that a two-way stream replies before the client has finished sending, and stops reading when the client stops reading
 - that the server's final `calls` and `failed` match what the client saw
 
-Every contender must pass before it is benchmarked.
+Every contender must pass before it is benchmarked, so `bench` runs the same checks on each server first.
 
 ---
 
@@ -187,11 +187,11 @@ The server runs on 2 CPUs and `h2load` on 6 others. Every load uses 8 connection
 | Load | RPC | Calls in flight | Request | Reply |
 | :--- | :--- | :--- | :--- | :--- |
 | Simple calls | `GetUser` | 256 (32 per connection) | about 10 bytes | about 100 bytes |
-| Streaming | `SyncStock` | 64 streams (8 per connection) | 200 small messages | 200 small messages |
+| Streaming | `SyncStock` | 64 streams (8 per connection) | 2,500 small messages, 64 KB | 2,500 small messages, 85 KB |
 | Large, 16 KB | `RepriceCatalog` | 32 (4 per connection) | 16 KB nested catalog | the same size |
 | Large, 256 KB | `RepriceCatalog` | 32 (4 per connection) | 256 KB nested catalog | the same size |
 
-**Slow reader:** `h2load` can't pause while reading. For the streaming load it advertises a receive window of only `window_bits` (see `challenge.toml`) for each stream instead, which is much smaller than one stream's replies. The server has to stop many times in each stream and wait until the client accepts more.
+**Slow reader:** `h2load` can't pause while reading. For the streaming load it advertises a receive window of only `window_bits` (see `challenge.toml`) for each stream instead, which is much smaller than one stream's replies. The server has to wait for the client many times in each stream. One stream's replies are also too large for the libraries' send buffers, so the handler itself has to stop and wait.
 
 The request bodies are generated into `generated/` and never committed. `challenge.toml` records their SHA-256 hashes, and `bench` refuses to start if they differ.
 
@@ -202,7 +202,8 @@ The request bodies are generated into `generated/` and never committed. `challen
 Each load gets a fresh server process: one warm-up run, then 5 measured runs with a fixed number of calls. The median is reported.
 
 - **Speed:** `req/s`, or `msg/s` for streaming (replies received).
-- **Latency:** `p50_us`, `p99_us` and `p999_us`, from the time `h2load` records for each call. For streaming, that is the time for a whole stream of 200 messages. Every call slot is always busy, so these are latencies at full load.
+- **Latency:** `p50_us`, `p99_us` and `p999_us`, from the time `h2load` records for each call. For streaming, that is the time for a whole stream of 2,500 messages. These are latencies at full load, because a new call starts as soon as one finishes.
+- **Full load only:** the calls are divided evenly between the connections, and some run out before others. The rate is measured up to the last moment when every call slot was in use, and latency covers the calls started by then. All calls still count for the checks in section 8.
 - **Peak memory:** `VmHWM` of the server process at the end of that load.
 - **CPU use** of the server and of `h2load`, which shows which side was the limit.
 - Binary size, clean build and one-line rebuild, as defined in `RUBRIC.md`. A clean build compiles the contender's own code, including generated code, with its libraries already built.
@@ -218,6 +219,8 @@ Each load gets a fresh server process: one warm-up run, then 5 measured runs wit
 | `h2load` reports a failed, timed-out or non-200 call, or finishes fewer calls than asked | Transport failures |
 | The reply bytes received are not exactly calls × the size of the known correct reply | Missing or extra data |
 | The server's `failed` count is not 0, or its `calls` count is not the number sent | gRPC errors |
+| Not every call slot was in use at any point | A load that was lighter than intended |
+| The run time from the call log differs from the one `h2load` reports | A system clock change during the run |
 | `h2load` used more than `max_client_load` of the CPU time its threads could get | A result limited by the client |
 
 A reply with wrong contents but the right size would not be caught here. Section 5 covers that case.

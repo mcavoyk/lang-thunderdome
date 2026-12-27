@@ -1,5 +1,5 @@
-//! Counts calls when they arrive and again when they end with status `OK`. The difference is
-//! every failed call, including those no handler ever saw.
+//! Counts calls when they arrive and again when the server ends them with status `OK`. The
+//! difference is every failed call, including those refused before a handler runs.
 
 use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering::Relaxed};
