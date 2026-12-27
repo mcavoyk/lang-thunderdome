@@ -31,13 +31,13 @@ Contenders **may** maintain distinct Dev and Release build configurations (just 
 
 - **Median of 3 or More Runs:** Every runtime benchmark regime is executed **3 consecutive times**, or more if the challenge's `runs` setting says so (after a dedicated warmup phase) and the **median** is reported to smooth out OS scheduler and WSL2 jitter.
 - **Control Client / Harness:** When benchmarking servers, a single fixed control load generator (specified in `challenge.toml`) drives every contender so server differences are isolated from client differences.
-- **Peak RSS:** For servers, measured from `/proc/<pid>/status` (`VmHWM`) after all regimes complete on the live process. For programs that run and exit, the kernel's peak for that process (`ru_maxrss`), not counting the harness. Reported in **`MB` (2 decimals)** (`kB / 1024`).
+- **Peak RSS:** For servers, measured from `/proc/<pid>/status` (`VmHWM`) on the live process after its last run. A challenge may use one process for all regimes, or a fresh one for each and report each peak. For programs that run and exit, the kernel's peak for that process (`ru_maxrss`), not counting the harness. Reported in **`MB` (2 decimals)** (`kB / 1024`).
 - **Standardized Units Everywhere:**
   - Sizes & Memory: `MB` to **2 decimal places** (e.g. `0.78 MB`, `5.13 MB`)
   - Clean Build Times: `s` to **2 decimal places** (e.g. `14.23 s`)
   - Incremental Dev Build / Check Times: `ms` as **integers** (e.g. `433 ms`)
-  - Latency: `µs` (`p50_us`, `p99_us`)
-  - Throughput: `req/s`, `MB/s` (or challenge-specific ops/s)
+  - Latency: `µs` (`p50_us`, `p99_us`, and optionally `p999_us`)
+  - Throughput: `req/s`, `msg/s`, `MB/s` (or challenge-specific ops/s)
 
 ---
 
@@ -52,8 +52,8 @@ Raw speed alone does not win the thunderdome. Every contender is tagged `safe = 
 2. **Pure / Isolated Core Logic:**
    - Core computational logic must live in an isolated module/crate/package with **zero I/O, zero network/filesystem access, and zero heap allocations**.
    - Compiler-enforced purity (`#![no_std]` with zero dependencies in Rust, empty `needs {}` effect signature in Blood) scores higher than convention-only isolation.
-3. **Deterministic End-to-End Verification:**
-   - Every runtime benchmark run or request must verify **bit-for-bit identical output** against the challenge's canonical test vectors. A single mismatch or failed request invalidates the run.
+3. **Output Checks:**
+   - Every contender must pass full output checks before it is benchmarked. During a benchmark, the harness checks what it can without distorting the measurement, and any failure it detects rejects that result. Each challenge's `SPEC.md` states what is checked and when.
 4. **"Dumber AI" Handoff Survivability:**
    - How resilient is the codebase when a smaller, faster, or less capable AI model is asked to add an endpoint or refactor a module?
    - Evaluated qualitatively by: compiler strictness (exhaustiveness, effect/purity enforcement, lint denials like `unwrap_used`/`panic`), clarity of compiler diagnostics, and speed of the edit → check → unit test loop.
@@ -98,7 +98,7 @@ The generic runner lives in [`harness/thunderdome.py`](harness/thunderdome.py) a
    mise run bench <challenge-id> --target linux-arm64
    ```
 
-### Adding a New Challenge (e.g. `02-grpc-stream`, `03-wasm-transform`, `04-scale-rebuild`)
+### Adding a New Challenge (e.g. `05-wasm-transform`)
 1. Create `challenges/<id>/SPEC.md` defining the contract, canonical test vectors, and acceptance criteria.
 2. Create `challenges/<id>/challenge.toml` declaring `[challenge]`, `[workload]`, and `[[contenders]]`.
 3. If the challenge uses a new runtime workload pattern (not one of the existing drivers), add `harness/workloads/<workload>.py` exposing `run_workload(challenge_cfg, contender_artifacts, contenders, runs_override)`, `extract_metrics` and `render_markdown_columns`, and optionally `check_inputs` (runs before a benchmark) and `test_contender` (runs with `test`), and register it in `harness/workloads/__init__.py`.

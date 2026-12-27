@@ -1,0 +1,220 @@
+// The one schema every contender serves. Field rules and results are in SPEC.md.
+syntax = "proto3";
+
+package arena.shop.v1;
+
+option go_package = "grpc-stream/internal/shoppb";
+
+service Shop {
+  // Small lookup.
+  rpc GetUser(GetUserRequest) returns (User);
+  // One page of generated products.
+  rpc SearchProducts(SearchProductsRequest) returns (SearchProductsResponse);
+  // Prices a cart: discounts, then tax.
+  rpc QuoteCart(Cart) returns (Quote);
+  // Checks a cart and payment, and returns the resulting order.
+  rpc PlaceOrder(PlaceOrderRequest) returns (Order);
+  // Changes every price in a nested catalog and returns the whole catalog.
+  rpc RepriceCatalog(RepriceCatalogRequest) returns (Catalog);
+  // Server streaming: a random walk of prices.
+  rpc WatchPrices(WatchPricesRequest) returns (stream PriceTick);
+  // Client streaming: totals over all events.
+  rpc RecordEvents(stream Event) returns (EventSummary);
+  // Two-way streaming: one reply for each update, sent before the client finishes.
+  rpc SyncStock(stream StockUpdate) returns (stream StockLevel);
+}
+
+// --- Shared ---
+
+message Money {
+  int64 cents = 1;
+  string currency = 2;
+}
+
+message Address {
+  string line1 = 1;
+  string city = 2;
+  string region = 3;
+  string postal_code = 4;
+  string country = 5;
+}
+
+// --- Users ---
+
+enum Tier {
+  TIER_UNSPECIFIED = 0;
+  TIER_BASIC = 1;
+  TIER_PLUS = 2;
+  TIER_PRO = 3;
+}
+
+message GetUserRequest {
+  uint64 user_id = 1;
+  bool include_address = 2;
+}
+
+message User {
+  uint64 user_id = 1;
+  string name = 2;
+  string email = 3;
+  Tier tier = 4;
+  repeated string roles = 5;
+  int64 created_ms = 6;
+  Address address = 7;
+}
+
+// --- Products ---
+
+message Dimensions {
+  uint32 width_mm = 1;
+  uint32 height_mm = 2;
+  uint32 depth_mm = 3;
+  double weight_kg = 4;
+}
+
+message Product {
+  string sku = 1;
+  string title = 2;
+  Money price = 3;
+  Dimensions dimensions = 4;
+  map<string, string> attributes = 5;
+}
+
+message SearchProductsRequest {
+  string query = 1;
+  uint32 page = 2;
+  uint32 page_size = 3;
+  string category = 4;
+  optional int64 max_cents = 5;
+}
+
+message SearchProductsResponse {
+  repeated Product products = 1;
+  uint32 total = 2;
+  uint32 next_page = 3;
+}
+
+message Category {
+  string name = 1;
+  repeated Product products = 2;
+  repeated Category children = 3;
+}
+
+message Catalog {
+  uint64 revision = 1;
+  repeated Category categories = 2;
+  uint32 product_count = 3;
+  Money total = 4;
+}
+
+message RepriceCatalogRequest {
+  sint32 change_bps = 1;
+  Catalog catalog = 2;
+}
+
+// --- Orders ---
+
+message CartLine {
+  string sku = 1;
+  uint32 quantity = 2;
+  Money unit_price = 3;
+}
+
+message Discount {
+  oneof kind {
+    uint32 percent_bps = 1;
+    Money amount_off = 2;
+  }
+}
+
+message Cart {
+  repeated CartLine lines = 1;
+  repeated Discount discounts = 2;
+  Address ship_to = 3;
+}
+
+message Quote {
+  Money subtotal = 1;
+  Money discount = 2;
+  Money tax = 3;
+  Money total = 4;
+}
+
+message Payment {
+  oneof method {
+    string card_last4 = 1;
+    string wallet_token = 2;
+  }
+}
+
+message PlaceOrderRequest {
+  uint64 user_id = 1;
+  Cart cart = 2;
+  Payment payment = 3;
+  bytes idempotency_key = 4;
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_PLACED = 1;
+}
+
+message Order {
+  fixed64 order_id = 1;
+  uint64 user_id = 2;
+  OrderStatus status = 3;
+  Quote quote = 4;
+  string payment_label = 5;
+}
+
+// --- Streams ---
+
+message WatchPricesRequest {
+  string sku = 1;
+  int64 start_cents = 2;
+  uint32 count = 3;
+  uint64 seed = 4;
+}
+
+message PriceTick {
+  uint32 sequence = 1;
+  Money price = 2;
+  sint32 change_cents = 3;
+}
+
+enum EventKind {
+  EVENT_KIND_UNSPECIFIED = 0;
+  EVENT_KIND_VIEW = 1;
+  EVENT_KIND_CLICK = 2;
+  EVENT_KIND_PURCHASE = 3;
+}
+
+message Event {
+  uint32 sequence = 1;
+  EventKind kind = 2;
+  bytes payload = 3;
+  double value = 4;
+}
+
+message EventSummary {
+  uint32 count = 1;
+  uint64 payload_bytes = 2;
+  fixed64 checksum = 3;
+  double value_sum = 4;
+  repeated uint32 kind_counts = 5;
+}
+
+message StockUpdate {
+  uint32 sequence = 1;
+  string sku = 2;
+  uint32 warehouse = 3;
+  sint32 delta = 4;
+}
+
+message StockLevel {
+  uint32 sequence = 1;
+  string sku = 2;
+  int64 on_hand = 3;
+  bool low = 4;
+  fixed64 checksum = 5;
+}

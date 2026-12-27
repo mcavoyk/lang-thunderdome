@@ -1,8 +1,9 @@
 """Workload driver registry for lang-thunderdome challenges."""
 
-from . import log_stats, scale_rebuild
+from . import grpc_stream, log_stats, scale_rebuild
 
 WORKLOADS = {
+    "grpc_stream": grpc_stream,
     "log_stats": log_stats,
     "scale_rebuild": scale_rebuild,
 }

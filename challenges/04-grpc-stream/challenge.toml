@@ -1,0 +1,131 @@
+[challenge]
+id = "04-grpc-stream"
+name = "gRPC Server over HTTP/2"
+workload = "grpc_stream"
+default_target = "linux-x64"
+supported_targets = ["linux-x64"]
+prepare_cmd = "uv run --quiet --frozen --project generator generator/generate.py"
+cpus = 8
+reference_contender = "go"
+footnotes = [
+    "Latency is measured at full load: `h2load` starts a new call as soon as one finishes. For streaming it is the time for a whole stream of 200 messages.",
+]
+
+[workload]
+runs = 5
+server_cpus = 2
+client_cpus = 6
+h2load_version = "1.68.0"
+client_threads = 4
+# A result is rejected if h2load uses more of its threads' CPU time than this. Normal runs use
+# up to about 0.35; squeezed onto one CPU, where it does hold the server back, h2load uses 0.84.
+max_client_load = 0.6
+
+# `requests` is the number of calls in one run: long enough for a steady rate, and at least
+# 5,000 so that p99.9 rests on several calls. `window_bits` sets the receive window of each
+# stream to 2^bits - 1 bytes; 30 means no limit in practice.
+
+[[workload.loads]]
+id = "simple"
+label = "Simple"
+rpc = "GetUser"
+unit = "req/s"
+connections = 8
+calls_per_connection = 32
+window_bits = 30
+warmup_requests = 100_000
+requests = 800_000
+request_sha256 = "86732c240320bcd45d7ae81e9c9b79132f7a0c050cd40dc31e95c4dffea24aa9"
+
+# A 1 KB window is about a sixth of one stream's replies, so the server has to wait for the
+# reader several times in every stream. Without a limit, Go is about 1.3 times faster and
+# Rust about 2.6 times.
+[[workload.loads]]
+id = "stream"
+label = "Streaming"
+rpc = "SyncStock"
+unit = "msg/s"
+connections = 8
+calls_per_connection = 8
+window_bits = 10
+warmup_requests = 5_000
+requests = 40_000
+request_sha256 = "51b5ad4374190e1d1d75fdf89eb15aa768c86cf76684614d02cbbdf6168cf64d"
+
+[[workload.loads]]
+id = "large16"
+label = "Large 16 KB"
+rpc = "RepriceCatalog"
+unit = "req/s"
+connections = 8
+calls_per_connection = 4
+window_bits = 30
+warmup_requests = 4_000
+requests = 20_000
+request_sha256 = "645ff5994be22ca60384064fb173a300717cead008a92b9520b84145a9cec23a"
+
+[[workload.loads]]
+id = "large256"
+label = "Large 256 KB"
+rpc = "RepriceCatalog"
+unit = "req/s"
+connections = 8
+calls_per_connection = 4
+window_bits = 30
+warmup_requests = 500
+requests = 5_000
+request_sha256 = "5a66ffbbe94a6521ff40c06ab1d907a5d1ea679df88db9ce5d55263466889969"
+
+# --- Contenders ---
+#
+# `clean_cmd` leaves the standard library and all other libraries built, so a clean build is
+# the contender's own code, the code generated from shop.proto, and linking.
+#
+# The rebuild edit adds a condition that is never true, so the compiler has to emit new code.
+
+[[contenders]]
+id = "go"
+name = "Go 1.27"
+language = "go"
+dir = "go"
+grpc = "google.golang.org/grpc 1.86.0, google.golang.org/protobuf 1.36.12"
+version_cmd = "go version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "go vet ./... && go test ./..."
+
+[contenders.release]
+clean_cmd = "rm -rf bin .gocache && GOCACHE=$PWD/.gocache go build std $(go list -deps -f '{{with .Module}}{{if not .Main}}{{$.ImportPath}}{{end}}{{end}}' ./cmd/server)"
+build_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -ldflags='-s -w' -o bin/shop-server ./cmd/server"
+artifacts = { app = "bin/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -o bin/shop-server-dev ./cmd/server"
+build_cmd = "GOCACHE=$PWD/.gocache go build -o bin/shop-server-dev ./cmd/server"
+edit_file = "internal/core/core.go"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if warehouse == 1_000_000_000+{nonce} { return Level{}, ErrNotFound } // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rust-llvm"
+name = "Rust (LLVM)"
+language = "rust"
+dir = "rust"
+grpc = "tonic 0.14.11, prost 0.14.6"
+version_cmd = "rustc --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "cargo test --locked --workspace --target-dir target-llvm"
+
+[contenders.release]
+clean_cmd = "cargo build --locked --release --target-dir target-llvm && cargo clean --release --target-dir target-llvm -p shop-core -p shop-proto -p shop-server"
+build_cmd = "cargo build --locked --release --target-dir target-llvm"
+artifacts = { app = "target-llvm/release/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --locked --target-dir target-llvm"
+build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --locked --target-dir target-llvm"
+edit_file = "shop-core/src/lib.rs"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if warehouse == 1_000_000_000 + {nonce} { return Err(Error::NotFound); } // CORE_EDIT_MARKER"
