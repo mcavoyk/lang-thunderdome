@@ -1,7 +1,5 @@
 # Challenge `01-log-stats`: Parse and Summarize a Folder of Logs
 
-> This challenge replaces `01-http-math`; server performance moves to the gRPC challenge.
-
 ## Question
 
 **How well does each language process a lot of real data, including how well it uses the CPUs it's given?**

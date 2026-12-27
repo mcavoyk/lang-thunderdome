@@ -22,7 +22,9 @@ report_sha256 = "d64d620aab33052a56aac9ec9e2424f4dedfad0ed22917d46af6188fe97dfa6
 # --- Contenders ---
 #
 # `clean_cmd` leaves the standard library and the hash map package built, so a clean build is
-# the contender's own code. Blood compiles its standard library with the program.
+# the contender's own code. Blood ships its standard library as source and shares each object
+# file between library and program code, so `blood-std` prebuilds what it can (19 of 47 objects
+# in 0.0.25). The store is separate, so none of the contender's own code is reused.
 #
 # Release builds target baseline x86-64, the default everywhere except Blood, whose default
 # needs AVX2. BLOOD_CPU=generic puts it on the same level.
@@ -113,7 +115,7 @@ targets = ["linux-x64"]
 test_cmd = "blood check && blood test"
 
 [contenders.release]
-clean_cmd = "rm -rf bin /tmp/thunderdome-01-blood-db /tmp/thunderdome-01-blood-objs"
+clean_cmd = "rm -rf bin /tmp/thunderdome-01-blood-db /tmp/thunderdome-01-blood-objs /tmp/thunderdome-01-blood-std-db && cd ../blood-std && mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-std-db build app.main.main -o bin/std"
 build_cmd = "mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-db build app.main.main -o bin/log-stats"
 artifacts = { app = "bin/log-stats" }
 
