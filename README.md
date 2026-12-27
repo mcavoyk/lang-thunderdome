@@ -16,7 +16,7 @@ All challenges and contenders are evaluated against a frozen v1.0 rubric (see [`
 | **Release Profile** | Clean release outputs (warm package cache, no network) and measure clean build time (`s`) and stripped binary sizes (`MB`). |
 | **AI Handoff Survivability** | Evaluated on compiler strictness, diagnostic clarity, and edit → check → test loop speed for AI models. |
 | **Pure Core Logic** | Core logic lives in an isolated module with zero I/O and zero heap allocations (compiler-enforced `#![no_std]` / empty `needs {}` preferred). |
-| **Deterministic E2E** | Every run or request verifies bit-for-bit identical output against canonical test vectors; any mismatch or failure invalidates the run. |
+| **Output Checks** | Every contender must pass full output checks before it is benchmarked. During a benchmark, the harness checks what it can without distorting the measurement, and any failure it detects rejects that result. Each challenge's `SPEC.md` states what is checked and when. |
 | **Target Architectures** | Target-aware (`--target`) across `linux-x64`, `linux-arm64` (native or cross-compile), and `wasm32`. |
 
 ## Challenges
@@ -27,10 +27,11 @@ More challenges are planned and will be added under `challenges/` using the same
 | :--- | :--- | :--- | :--- | :--- |
 | `01-log-stats` | Command-line program that summarizes 4 GiB of access logs, on 1 and 8 CPUs | Go, Rust (LLVM & Forge), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/01-log-stats/SPEC.md) | [`01-log-stats-linux-x64.md`](results/01-log-stats-linux-x64.md) |
 | `02-scale-rebuild` | Generated 256-module DAG incremental rebuild & edit → test loop | Rust (LLVM & Forge), Blood, Go, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/02-scale-rebuild/SPEC.md) | [`02-scale-rebuild-linux-x64.md`](results/02-scale-rebuild-linux-x64.md) |
+| `04-grpc-stream` | gRPC server on 2 CPUs: small calls, two-way streams with a slow reader, and large nested messages | Go, Rust (LLVM) | [`SPEC.md`](challenges/04-grpc-stream/SPEC.md) | [`04-grpc-stream-linux-x64.md`](results/04-grpc-stream-linux-x64.md) |
 
 ## Quick Start
 
-Requires [`mise`](https://mise.jdx.dev/), Python 3.11+, and whichever contender toolchains you want to benchmark.
+Requires [`mise`](https://mise.jdx.dev/), Python 3.11+, and whichever contender toolchains you want to benchmark. `04-grpc-stream` also needs [`uv`](https://docs.astral.sh/uv/) and, for `bench`, `h2load` 1.68.0 (Ubuntu package `nghttp2-client`).
 
 ```sh
 mise trust && mise install
@@ -81,7 +82,7 @@ Benchmarking real workloads often uncovers actionable compiler, linker, or stand
 
 ## Extending the Arena
 
-Adding a new challenge (such as `02-grpc-stream`, `03-wasm-transform`, or `04-scale-rebuild`), a new compiler/language contender, or a new target architecture requires **zero rewrites** to the core harness:
+Adding a new challenge (such as `05-wasm-transform`), a new compiler/language contender, or a new target architecture requires **zero rewrites** to the core harness:
 
 1. Create `challenges/<id>/SPEC.md`, `challenges/<id>/challenge.toml`, and per-language subdirectories.
 2. Add a workload driver in `harness/workloads/` only if introducing a new benchmark pattern.
@@ -106,18 +107,25 @@ lang-thunderdome/
 │   ├── tests/                   # Harness unit tests (mise run test-harness)
 │   └── workloads/               # Pluggable runtime workload drivers (e.g. log_stats.py)
 ├── challenges/
-│   └── 01-log-stats/            # Challenge 01: parallel access log statistics
-│       ├── SPEC.md              # Contract, canonical test vectors & acceptance criteria
-│       ├── challenge.toml       # Challenge manifest, workload config & contender definitions
-│       ├── blood/               # Blood implementation
-│       ├── cpp/                 # C++20 implementation (Fil-C & ftlc)
-│       ├── generator/           # Writes the logs, edge cases & expected reports to generated/
+│   ├── 01-log-stats/            # Challenge 01: parallel access log statistics
+│   │   ├── SPEC.md              # Contract, canonical test vectors & acceptance criteria
+│   │   ├── challenge.toml       # Challenge manifest, workload config & contender definitions
+│   │   ├── blood/               # Blood implementation
+│   │   ├── cpp/                 # C++20 implementation (Fil-C & ftlc)
+│   │   ├── generator/           # Writes the logs, edge cases & expected reports to generated/
+│   │   ├── go/                  # Go implementation
+│   │   └── rust/                # Rust implementation (LLVM & Forge)
+│   └── 04-grpc-stream/          # Challenge 04: gRPC server over HTTP/2
+│       ├── SPEC.md, challenge.toml
+│       ├── proto/               # The schema every server uses
+│       ├── generator/           # Request bodies, correctness client & code generation
 │       ├── go/                  # Go implementation
-│       └── rust/                # Rust implementation (LLVM & Forge)
-│   # └── 02-<next-challenge>/   # Future challenges plug in here
+│       └── rust/                # Rust implementation
+│   # └── 05-<next-challenge>/   # Future challenges plug in here
 ├── results/                     # Machine-readable JSON snapshots + rendered Markdown tables
 │   ├── 01-log-stats-linux-x64.json
-│   └── 01-log-stats-linux-x64.md
+│   ├── 01-log-stats-linux-x64.md
+│   └── ...
 └── findings/                    # Reproducible upstream compiler/stdlib issues found while benchmarking
     └── blood/                   # Drafted issue reports with minimal reproducers
 ```

@@ -49,14 +49,16 @@ class Launcher:
     def __exit__(self, *_exc: object) -> None:
         self._tmp.cleanup()
 
-    def run(self, command: list[str | bytes], cpus: int, timeout_s: float = 600) -> Finished:
-        """Run `command` on the first `cpus` CPUs this process may use."""
-        available = allowed_cpus()
-        if cpus > len(available):
-            raise RuntimeError(f"{cpus} CPUs requested, but only {len(available)} are allowed")
+    def run(self, command: list[str | bytes], cpus: int | list[int], timeout_s: float = 600) -> Finished:
+        """Run `command` on the listed CPUs, or on the first `cpus` CPUs this process may use."""
+        if isinstance(cpus, int):
+            available = allowed_cpus()
+            if cpus > len(available):
+                raise RuntimeError(f"{cpus} CPUs requested, but only {len(available)} are allowed")
+            cpus = available[:cpus]
         result = self._dir / "result.json"
         result.unlink(missing_ok=True)
-        cpu_list = ",".join(map(str, available[:cpus]))
+        cpu_list = ",".join(map(str, cpus))
         # Files, not pipes: the program never waits for the harness to read.
         with (self._dir / "stdout").open("w+b") as out, (self._dir / "stderr").open("w+b") as err:
             proc = subprocess.run(

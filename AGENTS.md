@@ -17,6 +17,7 @@ mise run test  <challenge> -- --only blood
 mise run build <challenge> -- --only blood
 mise run bench 01-log-stats                  # 8 CPUs, set in challenge.toml
 mise run bench 02-scale-rebuild              # 8 CPUs, set in challenge.toml
+mise run bench 04-grpc-stream                # 8 CPUs: 2 for the server, 6 for h2load
 mise run compare <challenge>                 # published vs pending
 mise run accept <challenge>                  # publish pending to results/
 mise run test-harness                        # harness unit tests
@@ -31,6 +32,7 @@ mise run test-harness                        # harness unit tests
 - **Never hand-edit `results/`.** Change the manifest or harness, re-run and `accept`.
 - `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache.
 - `01-log-stats` keeps 4 GiB of generated logs in `generated/`. After a generator or `[workload]` change, copy the hashes `generate.py` prints into `challenge.toml`; `bench` refuses to start if they differ.
+- `04-grpc-stream` needs `uv` for `build`, `test` and `bench`, and the `h2load` version named in `challenge.toml` for `bench`. After changing `proto/shop.proto`, run `generator/codegen.sh` and commit the generated Go and Rust code.
 - Benchmarks temporarily edit source at `*_EDIT_MARKER` comments. Keep the markers, and check `git status` if a run is interrupted.
 
 ## Code rules
@@ -42,7 +44,7 @@ mise run test-harness                        # harness unit tests
 ## Upgrading a toolchain
 
 1. Install it, and read its release notes for migrations.
-2. Update the version in `name` and `hash_map` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
+2. Update the version in `name`, `hash_map` and `notes.library` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
 3. Refresh lockfiles.
-4. Run tests, then full benchmarks for both challenges, `accept` them, and commit the regenerated `results/`.
+4. Run tests, then full benchmarks for every challenge, `accept` them, and commit the regenerated `results/`.
 5. Re-check any affected `findings/`. Each records the version it was measured on, so don't bump that version without re-measuring.
