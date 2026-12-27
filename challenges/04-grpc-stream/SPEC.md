@@ -201,7 +201,7 @@ The request bodies are generated into `generated/` and never committed. `challen
 
 ## 7. Measurements
 
-Each load gets a fresh server process: one warm-up run, then 5 measured runs with a fixed number of calls. The median is reported.
+Each load gets a fresh server process: one warm-up run, then 3 measured runs with a fixed number of calls. The median is reported. (Results published on 2026-12-27 used 5 runs; each results file states its run count.)
 
 - **Speed:** `req/s`, or `msg/s` for streaming (replies received).
 - **Latency:** `p50_us`, `p99_us` and `p999_us`, from the time `h2load` records for each call. For streaming, that is the time for a whole stream of 2,500 messages. These are latencies at full load, because a new call starts as soon as one finishes.
