@@ -113,7 +113,12 @@ def main() -> int:
     if args.out.exists():
         if any(args.out.iterdir()) and not (args.out / "dataset").is_dir():
             raise SystemExit(f"{args.out} does not look like generated output; not replacing it")
-        shutil.rmtree(args.out)
+        # The stamp goes first and dataset/ last, so an interrupted run is never taken for a
+        # complete one and the next run still recognizes the folder.
+        stamp_path.unlink(missing_ok=True)
+        shutil.rmtree(args.out / "edge", ignore_errors=True)
+        (args.out / "expected.txt").unlink(missing_ok=True)
+        shutil.rmtree(args.out / "dataset")
     expected = write_dataset(args.out / "dataset", args.seed, args.scale)
     (args.out / "expected.txt").write_bytes(expected)
     edge_cases.write(args.out / "edge", args.seed)

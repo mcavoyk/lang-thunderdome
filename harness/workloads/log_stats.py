@@ -52,7 +52,8 @@ def check_inputs(challenge_cfg: dict[str, Any], cdir: Path) -> None:
             raise SystemExit(
                 f"The {label} does not match its SHA-256 in challenge.toml: {path}\n"
                 f"  expected {expected}\n  found    {found}\n"
-                f"Delete {generated} and run `build` to generate it again."
+                f"If the generator or [workload] changed on purpose, copy the new hashes into challenge.toml. "
+                f"Otherwise delete {generated} and run `build` to generate it again."
             )
 
 

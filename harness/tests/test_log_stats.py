@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -26,8 +27,8 @@ GENERATOR = HARNESS.parent / "challenges" / "01-log-stats" / "generator"
 SCALE = "0.002"  # about 2 MiB
 
 
-def generate(out: Path, seed: int = 42) -> None:
-    cmd = [sys.executable, str(GENERATOR / "generate.py"), "--out", str(out), "--seed", str(seed), "--scale", SCALE]
+def generate(out: Path, *extra: str, seed: int = 42) -> None:
+    cmd = [sys.executable, str(GENERATOR / "generate.py"), "--out", str(out), "--seed", str(seed), "--scale", SCALE, *extra]
     subprocess.run(cmd, check=True, capture_output=True)
 
 
@@ -57,6 +58,16 @@ class Generator(unittest.TestCase):
             first, again, other = tree(self.first), tree(Path(tmp) / "again"), tree(Path(tmp) / "other")
         self.assertTrue(first == again)
         self.assertNotEqual(first[b"expected.txt"], other[b"expected.txt"])
+
+    def test_interrupted_replacement_is_redone(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "out"
+            generate(out)
+            complete = tree(out)
+            shutil.rmtree(out / "edge")
+            (out / "stamp.json").unlink()
+            generate(out, "--if-missing")
+            self.assertTrue(tree(out) == complete)
 
     def test_reports_match_the_separate_parser(self) -> None:
         pairs = [(self.first / "dataset", self.first / "expected.txt")]
@@ -142,6 +153,18 @@ class LauncherTests(unittest.TestCase):
         with launcher.Launcher() as launch:
             for cpus in {1, min(3, len(launcher.allowed_cpus()))}:
                 self.assertEqual(int(launch.run([sys.executable, "-c", code], cpus).stdout), cpus)
+
+    def test_timeout_kills_the_command(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp, launcher.Launcher() as launch:
+            pid_file = Path(tmp) / "pid"
+            with self.assertRaises(subprocess.TimeoutExpired):
+                launch.run(["/bin/sh", "-c", f"echo $$ > {pid_file}; exec sleep 60"], 1, timeout_s=1)
+            stat = Path(f"/proc/{pid_file.read_text().strip()}/stat")
+            for _ in range(50):
+                if not stat.exists() or ") Z " in stat.read_text():
+                    return
+                time.sleep(0.02)
+            self.fail("the command outlived the launcher")
 
     def test_peak_memory_excludes_the_harness(self) -> None:
         ballast = bytearray(b"x" * (200 << 20))

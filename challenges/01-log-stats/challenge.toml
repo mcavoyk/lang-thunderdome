@@ -24,6 +24,9 @@ report_sha256 = "d64d620aab33052a56aac9ec9e2424f4dedfad0ed22917d46af6188fe97dfa6
 # `clean_cmd` leaves the standard library and the hash map package built, so a clean build is
 # the contender's own code. Blood compiles its standard library with the program.
 #
+# Release builds target baseline x86-64, the default everywhere except Blood, whose default
+# needs AVX2. BLOOD_CPU=generic puts it on the same level.
+#
 # The rebuild edit adds a comparison no line can satisfy, so the compiler has to emit new code.
 
 [[contenders]]
@@ -111,7 +114,7 @@ test_cmd = "blood check && blood test"
 
 [contenders.release]
 clean_cmd = "rm -rf bin /tmp/thunderdome-01-blood-db /tmp/thunderdome-01-blood-objs"
-build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-db build app.main.main -o bin/log-stats"
+build_cmd = "mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-db build app.main.main -o bin/log-stats"
 artifacts = { app = "bin/log-stats" }
 
 [contenders.dev]

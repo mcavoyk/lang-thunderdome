@@ -78,6 +78,7 @@ fn make_plan(folder: std.path.OsPath) -> Plan needs { std.sys.Fs } fails { Failu
     Plan { files, ranges }
 }
 
+/// The standard library lists only folders whose path is valid UTF-8. File names may be anything.
 fn list(folder: std.path.OsPath) -> std.os.DirListing needs { std.sys.Fs } fails { Failure } {
     let name = try { folder.clone().into_bytes().to_str()? } catch {
         std.Malformed { .. } => fail Failure { message: "${folder.display_safe()}: not UTF-8" }

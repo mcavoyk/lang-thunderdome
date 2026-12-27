@@ -8,9 +8,11 @@
 #define _GNU_SOURCE
 #include <errno.h>
 #include <sched.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <time.h>
@@ -43,6 +45,8 @@ int main(int argc, char **argv) {
     pid_t pid = fork();
     if (pid < 0) die("fork");
     if (pid == 0) {
+        // If the harness kills this launcher after a timeout, the command must not keep running.
+        prctl(PR_SET_PDEATHSIG, SIGKILL);
         execv(argv[3], argv + 3);
         die(argv[3]);
     }
