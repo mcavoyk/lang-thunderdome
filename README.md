@@ -27,7 +27,7 @@ More challenges are planned and will be added under `challenges/` using the same
 | :--- | :--- | :--- | :--- | :--- |
 | `01-log-stats` | Command-line program that summarizes 4 GiB of access logs, on 1 and 8 CPUs | Go, Rust (LLVM & Forge), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/01-log-stats/SPEC.md) | [`01-log-stats-linux-x64.md`](results/01-log-stats-linux-x64.md) |
 | `02-scale-rebuild` | Generated 256-module DAG incremental rebuild & edit → test loop | Rust (LLVM & Forge), Blood, Go, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/02-scale-rebuild/SPEC.md) | [`02-scale-rebuild-linux-x64.md`](results/02-scale-rebuild-linux-x64.md) |
-| `04-grpc-stream` | gRPC server on 2 CPUs: small calls, two-way streams with a slow reader, and large nested messages | Go, Rust (LLVM) | [`SPEC.md`](challenges/04-grpc-stream/SPEC.md) | [`04-grpc-stream-linux-x64.md`](results/04-grpc-stream-linux-x64.md) |
+| `04-grpc-stream` | gRPC server on 2 CPUs: small calls, two-way streams with a slow reader, and large nested messages | Go, Rust (LLVM), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/04-grpc-stream/SPEC.md) | [`04-grpc-stream-linux-x64.md`](results/04-grpc-stream-linux-x64.md) |
 
 ## Quick Start
 

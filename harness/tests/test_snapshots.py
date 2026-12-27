@@ -278,6 +278,54 @@ class Workflow(unittest.TestCase):
         snap = json.loads((out / f"{NAME}.json").read_text())
         self.assertEqual([c["id"] for c in snap["contenders"]], ["blood"])
 
+    # --- contenders that could not be made to work ---
+
+    def mark_failed(self, cid: str, reason: str) -> None:
+        mark = f'id = "{cid}"\n'
+        self.manifest.write_text(MANIFEST.replace(mark, f'{mark}failed = "{reason}"\n'))
+
+    def test_failed_contender_is_published_with_its_reason(self) -> None:
+        self.mark_failed("rust-llvm", "no gRPC | library")
+        self.bench()
+        self.assertEqual(self.measured, [["go", "blood"]], "a failed contender is not measured")
+        self.run_cli("accept", "99-fake")
+
+        published = json.loads((self.results / f"{NAME}.json").read_text())
+        self.assertEqual([c["id"] for c in published["contenders"]], ["go", "rust-llvm", "blood"])
+        failed = published["contenders"][1]
+        self.assertEqual(failed["failed"], "no gRPC | library")
+        self.assertEqual([failed[k] for k in ("clean_build_s", "artifacts", "dev", "runtime")], [None, {}, None, None])
+
+        table = [line for line in (self.results / f"{NAME}.md").read_text().splitlines() if line.startswith("| **")]
+        self.assertEqual(len(table), 3)
+        self.assertIn("**rust-llvm** — failed: no gRPC \\| library |", table[1])
+        self.assertNotRegex(table[1], r"\d")
+        for row in (table[0], table[2]):
+            self.assertNotIn("failed", row)
+            self.assertIn("200 ms", row)
+
+    def test_only_a_failed_contender_replaces_its_row_without_drift_check(self) -> None:
+        self.publish()
+        self.mark_failed("rust-llvm", "broken")
+        out = self.bench("--only", "rust-llvm")
+        self.assertEqual(self.measured, [], "nothing to measure")
+        self.assertEqual(self.rows()["rust-llvm"]["failed"], "broken")
+        self.assertEqual(self.rows()["go"]["runtime"]["leaf_ms"], 100)
+        self.assertIn("failed: broken", out)
+
+    def test_failed_reference_is_not_measured_for_drift(self) -> None:
+        self.publish()
+        self.mark_failed("rust-llvm", "broken")
+        self.bench("--only", "blood")
+        self.assertEqual(self.measured, [["blood"]])
+        self.assertNotIn("drift", self.pending())
+
+    def test_failed_contender_is_not_built_or_tested(self) -> None:
+        self.mark_failed("blood", "broken")
+        for command in ("build", "test"):
+            out = self.run_cli(command, "99-fake", "--only", "blood")
+            self.assertIn("blood (blood) is marked as failed: broken", out)
+
     # --- accept and failures ---
 
     def test_accept_publishes_and_strips_pending_data(self) -> None:

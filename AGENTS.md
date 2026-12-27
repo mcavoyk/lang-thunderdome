@@ -32,7 +32,7 @@ mise run test-harness                        # harness unit tests
 - **Never hand-edit `results/`.** Change the manifest or harness, re-run and `accept`.
 - `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache.
 - `01-log-stats` keeps 4 GiB of generated logs in `generated/`. After a generator or `[workload]` change, copy the hashes `generate.py` prints into `challenge.toml`; `bench` refuses to start if they differ.
-- `04-grpc-stream` needs `uv` for `build`, `test` and `bench`, and the `h2load` version named in `challenge.toml` for `bench`. After changing `proto/shop.proto`, run `generator/codegen.sh` and commit the generated Go and Rust code.
+- `04-grpc-stream` needs `uv` for `build`, `test` and `bench`, and the `h2load` version named in `challenge.toml` for `bench`. After changing `proto/shop.proto`, run `generator/codegen.sh` and commit the generated Go, Rust, Blood and C++ code.
 - Benchmarks temporarily edit source at `*_EDIT_MARKER` comments. Keep the markers, and check `git status` if a run is interrupted.
 
 ## Code rules
