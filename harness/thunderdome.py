@@ -20,6 +20,7 @@ CHALLENGES_DIR = ROOT / "challenges"
 RESULTS_DIR = ROOT / "results"
 
 sys.path.insert(0, str(ROOT / "harness"))
+import snapshots  # noqa: E402
 from workloads import get_workload  # noqa: E402
 
 
@@ -137,33 +138,6 @@ def time_incremental_edit(
     return (t1 - t0) // 1_000_000
 
 
-def render_markdown(snapshot: dict[str, Any]) -> str:
-    ch = snapshot["challenge"]
-    workload_mod = get_workload(ch["workload"])
-    headers, aligns, rows = workload_mod.render_markdown_columns(snapshot)
-
-    lines = [
-        f"# {ch['id']}: {ch['name']}",
-        "",
-        f"- **Target:** `{snapshot['target']}` (host: `{snapshot['host']['target']}`, {snapshot['host']['cpus']} CPUs)",
-        f"- **Timestamp (UTC):** `{snapshot['timestamp_utc']}`",
-        f"- **Runtime runs:** median of `{snapshot['runs']}`"
-        + (" *(cross-compile mode: runtime skipped)*" if snapshot.get("cross_compiled") else ""),
-        "",
-        "| " + " | ".join(headers) + " |",
-        "| " + " | ".join(aligns) + " |",
-    ]
-    for row in rows:
-        lines.append("| " + " | ".join(row) + " |")
-
-    lines.append("")
-    lines.append("*`*` `Safe: no*` marks unsafe reference ceilings (e.g. C++20) excluded from the memory-safety rubric.*")
-    for note in ch.get("footnotes", []):
-        lines.append("")
-        lines.append(note)
-    return "\n".join(lines) + "\n"
-
-
 def cmd_list(_args: argparse.Namespace) -> int:
     if not CHALLENGES_DIR.is_dir():
         print("No challenges directory found.")
@@ -245,20 +219,44 @@ def cmd_test(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_bench(args: argparse.Namespace) -> int:
-    active_cpus = apply_cpu_limit(args.cpus)
-    cdir, cfg = load_challenge(args.challenge)
+def git_state() -> tuple[str | None, bool | None]:
+    """Current commit, and whether anything outside results/ differs from it."""
+    def git(*cmd: str) -> str:
+        return subprocess.run(["git", *cmd], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+    try:
+        commit = git("rev-parse", "HEAD")
+        dirty = bool(git("status", "--porcelain", "--", ".", ":(exclude)results"))
+    except (OSError, subprocess.CalledProcessError):
+        return None, None
+    return commit, dirty
+
+
+def toolchain_version(contender: dict[str, Any], work_dir: Path, env: dict[str, str]) -> str | None:
+    cmd = contender.get("version_cmd")
+    if not cmd:
+        return None
+    try:
+        lines = run_shell(cmd, work_dir, env, capture=True).stdout.strip().splitlines()
+    except (OSError, RuntimeError) as exc:
+        print(f"[warn] version_cmd failed for {contender['id']}: {exc}")
+        return None
+    return lines[0] if lines else None
+
+
+def measure(
+    args: argparse.Namespace,
+    cdir: Path,
+    cfg: dict[str, Any],
+    contenders: list[dict[str, Any]],
+    target: str,
+    cross_compiled: bool,
+    runs: int,
+    env: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Build and benchmark `contenders`, returning one result record each."""
     ch = cfg["challenge"]
     host_target = detect_host_target()
-    target = args.target or host_target
-    cross_compiled = target != host_target and target != "wasm32"
-    runs = args.runs if args.runs is not None else int(cfg.get("workload", {}).get("runs", 3))
-    contenders = filter_contenders(cfg, args.only, target)
-    env = build_env()
-    maybe_prepare_challenge(cdir, cfg, env)
-
-    if not contenders:
-        raise SystemExit(f"No contenders matched for challenge '{ch['id']}' on target '{target}'.")
 
     print(f"=== 1. RELEASE BUILD & BINARY SIZES (target={target}) ===")
     contender_records: dict[str, dict[str, Any]] = {}
@@ -373,9 +371,54 @@ def cmd_bench(args: argparse.Namespace) -> int:
     elif cross_compiled:
         print(f"\n[info] Target '{target}' differs from host '{host_target}'; skipping native runtime benchmarks.")
 
-    snapshot = {
+    return [contender_records[c["id"]] for c in contenders]
+
+
+def _display(path: Path) -> str:
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    cdir, cfg = load_challenge(args.challenge)
+    ch = cfg["challenge"]
+    host_target = detect_host_target()
+    target = args.target or host_target
+    cross_compiled = target != host_target and target != "wasm32"
+
+    out_dir: Path | None = None
+    if args.out_dir:
+        out_dir = Path(args.out_dir)
+        if not out_dir.is_absolute():
+            out_dir = ROOT / out_dir
+        if out_dir.resolve() in (RESULTS_DIR.resolve(), (RESULTS_DIR / snapshots.PENDING_DIR).resolve()):
+            raise SystemExit("--out-dir is for experiments and cannot be results/ or results/.pending/.")
+    else:
+        unpublishable = [
+            flag
+            for flag, used in (
+                ("--runs", args.runs is not None),
+                ("--no-clean", args.no_clean),
+                ("--skip-dev", args.skip_dev),
+                ("--skip-runtime", args.skip_runtime),
+            )
+            if used
+        ]
+        if unpublishable:
+            raise SystemExit(f"{', '.join(unpublishable)}: results would not be publishable; also pass --out-dir <dir>.")
+
+    active_cpus = apply_cpu_limit(args.cpus if args.cpus is not None else ch.get("cpus"))
+    runs = args.runs if args.runs is not None else int(cfg.get("workload", {}).get("runs", 3))
+    selected = filter_contenders(cfg, args.only, target)
+    if not selected:
+        raise SystemExit(f"No contenders matched for challenge '{ch['id']}' on target '{target}'.")
+
+    name = snapshots.snapshot_name(ch["id"], target)
+    run_info = {
         "schema_version": 1,
-        "timestamp_utc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "timestamp_utc": None,
         "challenge": ch,
         "workload": cfg.get("workload", {}),
         "target": target,
@@ -387,37 +430,86 @@ def cmd_bench(args: argparse.Namespace) -> int:
             "machine": platform.machine(),
             "cpus": active_cpus,
         },
-        "contenders": [contender_records[c["id"]] for c in contenders],
     }
 
-    out_dir = Path(args.out_dir)
-    if not out_dir.is_absolute():
-        out_dir = ROOT / out_dir
-    out_dir.mkdir(parents=True, exist_ok=True)
+    # Read snapshots and settle what to merge into before spending time on benchmarks.
+    published = snapshots.load(RESULTS_DIR / f"{name}.json") if out_dir is None else None
+    base: dict[str, Any] | None = None
+    reference_id: str | None = None
+    supported_ids: list[str] = []
+    contenders = selected
+    if args.only and out_dir is None:
+        supported = filter_contenders(cfg, None, target)
+        supported_ids = [c["id"] for c in supported]
+        selected_ids = [c["id"] for c in selected]
+        base = snapshots.merge_base(RESULTS_DIR, name, run_info, supported_ids, selected_ids)
+        reference = ch.get("reference_contender")
+        if reference and reference not in selected_ids:
+            if reference in supported_ids:
+                reference_id = reference
+                contenders = [c for c in supported if c["id"] in [*selected_ids, reference]]
+                print(f"[drift] also measuring reference contender '{reference}'")
+            else:
+                print(f"[drift] reference contender '{reference}' does not support {target}; no drift check")
 
-    json_path = out_dir / f"{ch['id']}-{target}.json"
-    md_path = out_dir / f"{ch['id']}-{target}.md"
+    env = build_env()
+    maybe_prepare_challenge(cdir, cfg, env)
+    commit, dirty = git_state()
+    versions = {c["id"]: toolchain_version(c, cdir / c["dir"], env) for c in contenders}
 
-    json_path.write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
-    md_text = render_markdown(snapshot)
-    md_path.write_text(md_text, encoding="utf-8")
+    records = measure(args, cdir, cfg, contenders, target, cross_compiled, runs, env)
 
-    def _disp(p: Path) -> str:
-        try:
-            return str(p.relative_to(ROOT))
-        except ValueError:
-            return str(p)
+    timestamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    for record in records:
+        record.update(
+            measured_at_utc=timestamp,
+            toolchain_version=versions[record["id"]],
+            git_commit=commit,
+            git_dirty=dirty,
+        )
+    snapshot = {**run_info, "timestamp_utc": timestamp, "contenders": records}
 
-    print(f"\n=== SUMMARY ({_disp(md_path)}) ===")
-    print(md_text)
-    print(f"Saved JSON snapshot: {_disp(json_path)}")
+    if out_dir is None:
+        if base is not None:
+            snapshot = snapshots.merge(base, snapshot, supported_ids, reference_id)
+        else:
+            snapshot["pending"] = {"published_timestamp_utc": published["timestamp_utc"] if published else None}
+
+    json_path, md_path = snapshots.write(out_dir or RESULTS_DIR / snapshots.PENDING_DIR, name, snapshot)
+
+    print(f"\n=== SUMMARY ({_display(md_path)}) ===")
+    print(snapshots.render_markdown(snapshot))
+    print(f"Saved JSON snapshot: {_display(json_path)}")
+    if out_dir is None:
+        print()
+        print(snapshots.compare(published, snapshot))
+        flag = f" -- --target {target}" if args.target else ""
+        print(f"results/ is unchanged. To publish: mise run accept {ch['id']}{flag}")
+    return 0
+
+
+def cmd_compare(args: argparse.Namespace) -> int:
+    _, cfg = load_challenge(args.challenge)
+    name = snapshots.snapshot_name(cfg["challenge"]["id"], args.target or detect_host_target())
+    candidate = snapshots.load(RESULTS_DIR / snapshots.PENDING_DIR / f"{name}.json")
+    if candidate is None:
+        raise SystemExit(f"No pending candidate for {name}. Run `bench` first.")
+    print(snapshots.compare(snapshots.load(RESULTS_DIR / f"{name}.json"), candidate))
+    return 0
+
+
+def cmd_accept(args: argparse.Namespace) -> int:
+    _, cfg = load_challenge(args.challenge)
+    name = snapshots.snapshot_name(cfg["challenge"]["id"], args.target or detect_host_target())
+    json_path, md_path = snapshots.accept(RESULTS_DIR, name)
+    print(f"Published {_display(json_path)} and {_display(md_path)} (not committed).")
     return 0
 
 
 def cmd_render(args: argparse.Namespace) -> int:
     json_path = Path(args.json_path)
     snapshot = json.loads(json_path.read_text(encoding="utf-8"))
-    print(render_markdown(snapshot))
+    print(snapshots.render_markdown(snapshots.normalize(snapshot)))
     return 0
 
 
@@ -450,12 +542,23 @@ def main() -> int:
     p_bench.add_argument("--target", help="Target architecture (default: host)")
     p_bench.add_argument("--only", help="Comma-separated contender IDs to benchmark")
     p_bench.add_argument("--runs", type=int, help="Override median run count (default from challenge.toml)")
-    p_bench.add_argument("--cpus", type=int, help="Pin process + children to N CPU cores via sched_setaffinity")
+    p_bench.add_argument("--cpus", type=int, help="Pin to N CPU cores (default: [challenge] cpus, else all)")
     p_bench.add_argument("--no-clean", action="store_true", help="Skip clean release rebuild timing")
     p_bench.add_argument("--skip-dev", action="store_true", help="Skip 1-line dev incremental timing")
     p_bench.add_argument("--skip-runtime", action="store_true", help="Skip runtime benchmarks")
-    p_bench.add_argument("--out-dir", default="results", help="Directory for JSON/Markdown snapshots")
+    p_bench.add_argument(
+        "--out-dir", help="Experiment: write only the selected contenders here (default: results/.pending, merged)"
+    )
     p_bench.set_defaults(func=cmd_bench)
+
+    for command, func, text in (
+        ("compare", cmd_compare, "Compare the pending candidate with the published results"),
+        ("accept", cmd_accept, "Publish the pending candidate to results/"),
+    ):
+        p = sub.add_parser(command, help=text)
+        p.add_argument("challenge")
+        p.add_argument("--target", help="Target architecture (default: host)")
+        p.set_defaults(func=func)
 
     p_render = sub.add_parser("render", help="Render Markdown summary from a JSON snapshot")
     p_render.add_argument("json_path", help="Path to results/<challenge>-<target>.json")

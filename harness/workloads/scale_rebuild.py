@@ -10,6 +10,8 @@ import time
 from pathlib import Path
 from typing import Any
 
+from .metrics import Metric, build_metrics
+
 ROOT = Path(__file__).resolve().parent.parent.parent
 CHALLENGES_DIR = ROOT / "challenges"
 
@@ -215,8 +217,9 @@ def run_workload(
 
         # 7. Dedicated check command on core edit (if supported)
         core_check_med: int | None = None
+        core_check_samples: list[int] = []
         if scale_cfg.get("check_cmd"):
-            core_check_med, _ = _time_unique_edit_ms(
+            core_check_med, core_check_samples = _time_unique_edit_ms(
                 work_dir,
                 work_dir / scale_cfg["core_file"],
                 scale_cfg["core_marker"],
@@ -241,6 +244,7 @@ def run_workload(
             "leaf_test_ms": test_loop_med,
             "leaf_test_runs_ms": test_loop_samples,
             "core_check_ms": core_check_med,
+            "core_check_runs_ms": core_check_samples,
         }
 
         clean_str = f"{clean_dev_s:.2f} s" if clean_dev_s is not None else "—"
@@ -254,6 +258,24 @@ def run_workload(
         )
 
     return results
+
+
+def extract_metrics(record: dict[str, Any], workload: dict[str, Any]) -> list[Metric]:
+    """Return the metrics `compare` reports for one contender."""
+    metrics = build_metrics(record)
+    rt = record.get("runtime") or {}
+    metrics.append(Metric("Clean dev build", rt.get("clean_dev_s"), "s", "single"))
+    for key, label in (
+        ("leaf", "Leaf edit"),
+        ("mid", "Mid body"),
+        ("core_body", "Core body"),
+        ("core", "Core API"),
+        ("leaf_test", "Leaf test"),
+        ("core_check", "Core check"),
+    ):
+        samples = rt.get(f"{key}_runs_ms") or None
+        metrics.append(Metric(label, rt.get(f"{key}_ms"), "ms", "sampled", samples))
+    return metrics
 
 
 def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[str], list[list[str]]]:

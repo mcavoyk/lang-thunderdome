@@ -23,3 +23,7 @@ __pycache__/
 
 # Benchmark scratch files
 *.bak
+
+# Unpublished benchmark candidates and interrupted writes
+results/.pending/
+results/.*.tmp

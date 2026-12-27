@@ -32,3 +32,15 @@ run = "python3 harness/thunderdome.py bench"
 [tasks.render]
 description = "Render a Markdown summary table from a JSON results snapshot"
 run = "python3 harness/thunderdome.py render"
+
+[tasks.compare]
+description = "Compare pending benchmark results with the published ones"
+run = "python3 harness/thunderdome.py compare"
+
+[tasks.accept]
+description = "Publish pending benchmark results to results/"
+run = "python3 harness/thunderdome.py accept"
+
+[tasks.test-harness]
+description = "Run the benchmark harness unit tests"
+run = "python3 -m unittest discover -s harness/tests -v"

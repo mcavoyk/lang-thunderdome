@@ -12,6 +12,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from .metrics import Metric, build_metrics
+
 
 def _wait_for_health(port: int, proc: subprocess.Popen[bytes], timeout_s: float = 5.0) -> None:
     deadline = time.monotonic() + timeout_s
@@ -225,6 +227,28 @@ def run_workload(
             _stop_process(proc)
 
     return runtime_results
+
+
+def extract_metrics(record: dict[str, Any], workload: dict[str, Any]) -> list[Metric]:
+    """Return the metrics `compare` reports for one contender."""
+    metrics = build_metrics(record)
+    rt = record.get("runtime") or {}
+    metrics.append(Metric("Peak RSS", rt.get("peak_rss_mb"), "MB", "single"))
+
+    loads = [(r["label"], (rt.get("regimes") or {}).get(r["id"])) for r in workload.get("regimes", [])]
+    if workload.get("cli_bench"):
+        loads.append((workload["cli_bench"].get("label", "CLI req/s"), rt.get("cli")))
+    for label, data in loads:
+        data = data or {}
+        runs = data.get("runs") or []
+        for key, name, unit, higher in (
+            ("rps", label, "req/s", True),
+            ("p50_us", f"{label} p50", "µs", False),
+            ("p99_us", f"{label} p99", "µs", False),
+        ):
+            samples = [run[key] for run in runs] or None
+            metrics.append(Metric(name, data.get(key), unit, "sampled", samples, higher))
+    return metrics
 
 
 def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[str], list[list[str]]]:

@@ -85,7 +85,9 @@ The generic runner lives in [`harness/thunderdome.py`](harness/thunderdome.py) a
    ```sh
    mise run test <challenge-id> --only <contender-id>
    mise run bench <challenge-id> --only <contender-id>
+   mise run accept <challenge-id>
    ```
+   The `--only` run adds the new row to the published ones. If it is refused as not comparable, do a full run.
 
 ### Adding a New Target Architecture to a Contender
 1. Add the target ID (e.g. `"linux-arm64"` or `"wasm32"`) to `targets = [...]` on the contender and `supported_targets` on `[challenge]`.
@@ -100,4 +102,6 @@ The generic runner lives in [`harness/thunderdome.py`](harness/thunderdome.py) a
 1. Create `challenges/<id>/SPEC.md` defining the contract, canonical test vectors, and acceptance criteria.
 2. Create `challenges/<id>/challenge.toml` declaring `[challenge]`, `[workload]`, and `[[contenders]]`.
 3. If the challenge uses a new runtime workload pattern (not `http_math`), add `harness/workloads/<workload>.py` exposing `run_workload(challenge_cfg, contenders, target, results)` and register it in `harness/workloads/__init__.py`.
-4. Run `mise run build <id>`, `mise run test <id>`, and `mise run bench <id>`. Results are written automatically to `results/<id>-<target>.json` and `results/<id>-<target>.md`.
+4. Run `mise run build <id>`, `mise run test <id>`, and `mise run bench <id>`. The candidate goes to `results/.pending/`; `mise run accept <id>` publishes it to `results/<id>-<target>.json` and `results/<id>-<target>.md`.
+
+Optional manifest keys: `version_cmd` per contender (its first output line is recorded with each result), and `cpus` and `reference_contender` in `[challenge]` (default CPU count for `bench`, and the contender re-measured on `--only` runs to show drift).

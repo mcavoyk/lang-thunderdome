@@ -5,6 +5,8 @@ workload = "scale_rebuild"
 default_target = "linux-x64"
 supported_targets = ["linux-x64", "linux-arm64"]
 prepare_cmd = "python3 generator/generate.py --if-missing"
+cpus = 8
+reference_contender = "rust-llvm"
 
 [workload]
 runs = 3
@@ -20,6 +22,7 @@ id = "go"
 name = "Go 1.27"
 language = "go"
 dir = "generated/go"
+version_cmd = "go version"
 safe = true
 targets = ["linux-x64", "linux-arm64"]
 test_cmd = "go test ./..."
@@ -57,6 +60,7 @@ id = "rust-llvm"
 name = "Rust (LLVM)"
 language = "rust"
 dir = "generated/rust"
+version_cmd = "rustc --version"
 safe = true
 targets = ["linux-x64", "linux-arm64"]
 test_cmd = "cargo test --workspace --target-dir target-llvm"
@@ -95,6 +99,7 @@ id = "rust-forge"
 name = "Rust (Forge)"
 language = "rust"
 dir = "generated/rust"
+version_cmd = "forge --version"
 safe = true
 targets = ["linux-x64"]
 test_cmd = "FORGE_POWER=max forge test --workspace --target-dir target-forge"
@@ -127,6 +132,7 @@ id = "blood"
 name = "Blood 0.0.25"
 language = "blood"
 dir = "generated/blood"
+version_cmd = "blood --version"
 safe = true
 targets = ["linux-x64"]
 test_cmd = "blood test"
@@ -160,6 +166,7 @@ id = "cpp-filc"
 name = "C++ (Fil-C)"
 language = "cpp"
 dir = "generated/cpp"
+version_cmd = "fil++ --version"
 safe = true
 targets = ["linux-x64"]
 test_cmd = "make -j$(nproc) CXX=fil++ CXXFLAGS='-std=c++20 -O0 -g -fno-exceptions' OBJDIR=obj-filc-dev BINDIR=bin-filc-dev tests"
@@ -192,6 +199,7 @@ id = "cpp-ftlc"
 name = "C++ (ftlc)"
 language = "cpp"
 dir = "generated/cpp"
+version_cmd = "ftlc --version"
 safe = false
 targets = ["linux-x64"]
 test_cmd = "make -j$(nproc) CXX=ftlc CXXFLAGS='-O0 -g' OBJDIR=obj-ftlc-dev BINDIR=bin-ftlc-dev tests"
