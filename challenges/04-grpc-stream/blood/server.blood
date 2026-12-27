@@ -250,10 +250,15 @@ fn Connection.step(
         return .Finished
     }
     if holds {
-        c.flows[i].held_at += used
-        if c.flows[i].held_at == held.len() {
-            held.clear()
+        // Dropping the used bytes only once they are half of it keeps the copying cheap.
+        let at = c.flows[i].held_at + used
+        let left = held.len() - at
+        if left <= at {
+            held.copy_within(0, at, left)
+            held.truncate(left)
             c.flows[i].held_at = 0
+        } else {
+            c.flows[i].held_at = at
         }
     }
     c.flows[i].held = move held

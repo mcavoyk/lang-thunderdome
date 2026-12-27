@@ -35,6 +35,9 @@ $(OUT)/shop.pb.o: shop_pb/shop.pb.cc
 	@mkdir -p $(OUT)
 	$(CXX) $(ALL_CXXFLAGS) -w -MD -MP -c $< -o $@
 
+# These include the libraries' headers, which are fetched along with the sources.
+$(OUT)/main.o $(OUT)/server.o $(OUT)/shop.o $(OUT)/shop.pb.o: | $(DEPS)/libdeps.a
+
 deps: $(DEPS)/libdeps.a
 
 # The sources can only be listed once they have been fetched, so a second make builds them.
