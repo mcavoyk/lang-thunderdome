@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp_utc": "2026-12-27T18:49:55Z",
+  "timestamp_utc": "2026-12-27T19:06:36Z",
   "challenge": {
     "id": "01-log-stats",
     "name": "Parallel Log Statistics",
@@ -411,7 +411,7 @@
       "name": "Blood 0.0.25",
       "language": "blood",
       "safe": true,
-      "clean_build_s": 2.44,
+      "clean_build_s": 1.82,
       "artifacts": {
         "app": {
           "path": "challenges/01-log-stats/blood/bin/log-stats",
@@ -420,53 +420,53 @@
         }
       },
       "dev": {
-        "incremental_ms": 349,
-        "check_ms": 50
+        "incremental_ms": 344,
+        "check_ms": 48
       },
       "runtime": {
         "dataset_mb": 4096.05,
         "tests": {
           "1": {
             "cpus": 1,
-            "mb_s": 636.3,
-            "wall_s": 6.4378,
-            "wall_min_s": 6.4067,
-            "wall_max_s": 6.5111,
-            "cpu_s": 6.436,
+            "mb_s": 642.7,
+            "wall_s": 6.3728,
+            "wall_min_s": 6.3171,
+            "wall_max_s": 6.3901,
+            "cpu_s": 6.37,
             "peak_rss_mb": 4.87,
             "runs": [
               {
-                "mb_s": 629.1,
-                "wall_s": 6.5111,
-                "user_s": 6.202,
-                "sys_s": 0.3,
+                "mb_s": 642.7,
+                "wall_s": 6.3733,
+                "user_s": 6.15,
+                "sys_s": 0.22,
                 "peak_rss_mb": 4.8
               },
               {
-                "mb_s": 635.0,
-                "wall_s": 6.4503,
-                "user_s": 6.245,
-                "sys_s": 0.204,
+                "mb_s": 641.0,
+                "wall_s": 6.3901,
+                "user_s": 6.18,
+                "sys_s": 0.208,
                 "peak_rss_mb": 4.87
               },
               {
-                "mb_s": 636.3,
-                "wall_s": 6.4378,
-                "user_s": 6.212,
-                "sys_s": 0.224,
-                "peak_rss_mb": 4.86
-              },
-              {
-                "mb_s": 639.3,
-                "wall_s": 6.4067,
-                "user_s": 6.189,
-                "sys_s": 0.216,
+                "mb_s": 642.7,
+                "wall_s": 6.3727,
+                "user_s": 6.139,
+                "sys_s": 0.232,
                 "peak_rss_mb": 4.87
               },
               {
-                "mb_s": 636.4,
-                "wall_s": 6.4363,
-                "user_s": 6.218,
+                "mb_s": 642.7,
+                "wall_s": 6.3728,
+                "user_s": 6.17,
+                "sys_s": 0.2,
+                "peak_rss_mb": 4.8
+              },
+              {
+                "mb_s": 648.4,
+                "wall_s": 6.3171,
+                "user_s": 6.098,
                 "sys_s": 0.216,
                 "peak_rss_mb": 4.87
               }
@@ -474,58 +474,58 @@
           },
           "8": {
             "cpus": 8,
-            "mb_s": 4247.9,
-            "wall_s": 0.9643,
-            "wall_min_s": 0.9545,
-            "wall_max_s": 0.9821,
-            "cpu_s": 7.652,
-            "peak_rss_mb": 13.1,
+            "mb_s": 4390.8,
+            "wall_s": 0.9329,
+            "wall_min_s": 0.9125,
+            "wall_max_s": 0.9351,
+            "cpu_s": 7.392,
+            "peak_rss_mb": 13.12,
             "runs": [
               {
-                "mb_s": 4266.6,
-                "wall_s": 0.96,
-                "user_s": 7.389,
-                "sys_s": 0.208,
-                "peak_rss_mb": 12.91
+                "mb_s": 4488.6,
+                "wall_s": 0.9125,
+                "user_s": 6.998,
+                "sys_s": 0.236,
+                "peak_rss_mb": 12.74
               },
               {
-                "mb_s": 4291.4,
-                "wall_s": 0.9545,
-                "user_s": 7.321,
-                "sys_s": 0.24,
-                "peak_rss_mb": 13.24
+                "mb_s": 4383.1,
+                "wall_s": 0.9345,
+                "user_s": 7.147,
+                "sys_s": 0.256,
+                "peak_rss_mb": 13.43
               },
               {
-                "mb_s": 4247.9,
-                "wall_s": 0.9643,
-                "user_s": 7.399,
-                "sys_s": 0.252,
+                "mb_s": 4390.8,
+                "wall_s": 0.9329,
+                "user_s": 7.103,
+                "sys_s": 0.288,
                 "peak_rss_mb": 13.12
               },
               {
-                "mb_s": 4217.9,
-                "wall_s": 0.9711,
-                "user_s": 7.358,
-                "sys_s": 0.308,
-                "peak_rss_mb": 13.1
+                "mb_s": 4408.7,
+                "wall_s": 0.9291,
+                "user_s": 7.093,
+                "sys_s": 0.268,
+                "peak_rss_mb": 12.92
               },
               {
-                "mb_s": 4170.7,
-                "wall_s": 0.9821,
-                "user_s": 7.538,
-                "sys_s": 0.211,
-                "peak_rss_mb": 12.93
+                "mb_s": 4380.2,
+                "wall_s": 0.9351,
+                "user_s": 7.197,
+                "sys_s": 0.22,
+                "peak_rss_mb": 13.12
               }
             ]
           }
         },
-        "speedup": 6.68,
-        "peak_rss_mb": 13.1
+        "speedup": 6.83,
+        "peak_rss_mb": 13.12
       },
       "notes": {},
-      "measured_at_utc": "2026-12-27T18:49:55Z",
+      "measured_at_utc": "2026-12-27T19:06:36Z",
       "toolchain_version": "blood 0.0.25 (store vintage #e480e909)",
-      "git_commit": "dbdc5f97a764faee5d6e88ac55dca29ac17881e6",
+      "git_commit": "946159e2f686330ce0c08586066d2f9833fd010d",
       "git_dirty": false
     },
     {
