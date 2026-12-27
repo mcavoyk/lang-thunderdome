@@ -6,7 +6,9 @@ mod shop;
 
 use std::error::Error;
 use std::net::Ipv4Addr;
+use std::time::Duration;
 
+use connectrpc::{ConnectRpcService, Limits};
 use hyper::server::conn::http2;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::service::TowerToHyperService;
@@ -28,24 +30,28 @@ fn port() -> Result<u16, Box<dyn Error>> {
 }
 
 /// Serves the connections it is given, on the calling thread.
-async fn serve(mut connections: mpsc::Receiver<std::net::TcpStream>) -> std::io::Result<()> {
+async fn serve(mut connections: mpsc::Receiver<std::net::TcpStream>) {
+    // The default refuses some valid messages of many small parts. The 4 MiB limit on the size of
+    // a message still applies.
+    let limits = Limits::default().with_element_memory_limit(usize::MAX);
     let service = TowerToHyperService::new(
         ServiceBuilder::new()
             .map_request(count::arrived)
             .map_response(count::watch)
             .service(
-                connectrpc::ConnectRpcService::new(ShopServer::new(shop::Service))
-                    .with_interceptor(shop::Malformed),
+                ConnectRpcService::new(ShopServer::new(shop::Service))
+                    .with_interceptor(shop::Malformed)
+                    .with_limits(limits),
             ),
     );
     let mut http = http2::Builder::new(TokioExecutor::new());
     http.initial_stream_window_size(1 << 20)
         .initial_connection_window_size(4 << 20);
     while let Some(connection) = connections.recv().await {
-        let io = TokioIo::new(TcpStream::from_std(connection)?);
-        tokio::spawn(http.serve_connection(io, service.clone()));
+        if let Ok(connection) = TcpStream::from_std(connection) {
+            tokio::spawn(http.serve_connection(TokioIo::new(connection), service.clone()));
+        }
     }
-    Ok(())
 }
 
 #[tokio::main(flavor = "current_thread")]
@@ -64,9 +70,15 @@ async fn main() -> Result<(), Box<dyn Error>> {
     for worker in workers.iter().cycle() {
         tokio::select! {
             accepted = listener.accept() => {
-                let connection = accepted?.0;
-                connection.set_nodelay(true)?;
-                worker.send(connection.into_std()?).await?;
+                let ready = accepted.and_then(|(connection, _)| {
+                    connection.set_nodelay(true)?;
+                    connection.into_std()
+                });
+                match ready {
+                    Ok(connection) => worker.send(connection).await?,
+                    // Such as too many open files: wait for some to close.
+                    Err(_) => tokio::time::sleep(Duration::from_millis(10)).await,
+                }
             }
             _ = stop.recv() => break,
         }
