@@ -1,9 +1,0 @@
-namespace app.math
-
-test "compute is deterministic" {
-    let a = compute(42, 1000)
-    let b = compute(42, 1000)
-    assert a == b
-    assert compute(42, 0) == (42 ^ 0x9e37_79b9_7f4a_7c15)
-    assert a != compute(43, 1000)
-}

@@ -235,7 +235,7 @@ class Workflow(unittest.TestCase):
             "host system": lambda s: s["host"].update(system="Plan9"),
             "host machine": lambda s: s["host"].update(machine="pdp11"),
             "run count": lambda s: s.update(runs=5),
-            "workload driver": lambda s: s["challenge"].update(workload="http_math"),
+            "workload driver": lambda s: s["challenge"].update(workload="log_stats"),
             "workload.expected_checksum": lambda s: s["workload"].update(expected_checksum=8),
             "workload.modules": lambda s: s["workload"].update(modules=256),
         }
@@ -339,13 +339,12 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(got["app size"], "changed (better)")
 
     def test_throughput_higher_is_better(self) -> None:
-        module = snapshots.get_workload("http_math")
-        workload = {"regimes": [{"id": "c", "label": "Conc"}]}
+        module = snapshots.get_workload("log_stats")
 
-        def metric(rps: int):
-            data = {"rps": rps, "p50_us": 1, "p99_us": 1, "runs": [{"rps": rps, "p50_us": 1, "p99_us": 1}]}
-            rec = {"runtime": {"regimes": {"c": data}}}
-            return next(m for m in module.extract_metrics(rec, workload) if m.label == "Conc")
+        def metric(speed: int):
+            run = {"mb_s": speed, "user_s": 1, "sys_s": 0, "peak_rss_mb": 1}
+            rec = {"runtime": {"tests": {"8": {"mb_s": speed, "cpu_s": 1, "runs": [run]}}}}
+            return next(m for m in module.extract_metrics(rec, {"cpu_counts": [8]}) if m.label == "8 CPUs speed")
 
         self.assertEqual(snapshots.verdict(metric(100), metric(200)), "changed (better)")
 

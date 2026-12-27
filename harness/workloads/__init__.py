@@ -1,9 +1,9 @@
 """Workload driver registry for lang-thunderdome challenges."""
 
-from . import http_math, scale_rebuild
+from . import log_stats, scale_rebuild
 
 WORKLOADS = {
-    "http_math": http_math,
+    "log_stats": log_stats,
     "scale_rebuild": scale_rebuild,
 }
 

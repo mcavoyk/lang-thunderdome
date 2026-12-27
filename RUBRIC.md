@@ -11,11 +11,11 @@ Contenders **may** maintain distinct Dev and Release build configurations (just 
 | Profile | Optimization Target | Primary Metrics | Unit |
 | :--- | :--- | :--- | :--- |
 | **Dev** | Fastest inner-loop edit → rebuild cycle | 1-line incremental rebuild (and optional fast `check`) | `ms` (integer) |
-| **Release** | Smallest stripped binary & peak runtime performance | Binary size, clean release build time, throughput, latency, peak RSS | `MB` (2 decimals), `s` (2 decimals), `req/s`, `µs` |
+| **Release** | Smallest stripped binary & peak runtime performance | Binary size, clean release build time, throughput, latency, peak RSS | `MB` (2 decimals), `s` (2 decimals), `MB/s` or `req/s`, `µs` |
 
 ### Rules for Incremental Dev Builds
 1. Warm up the dev build target first so dependency compilation is cached.
-2. Apply a deterministic 1-line no-op edit at the challenge's edit marker (e.g. `// SERVER_EDIT_MARKER`) inside the application's hot handler file.
+2. Apply a 1-line edit that doesn't change behavior at the challenge's edit marker (e.g. `// PARSER_EDIT_MARKER`) in the application's hot code.
 3. Time the incremental rebuild to a runnable dev binary in **`ms`**.
 4. Restore the source file immediately after measurement (even on failure).
 5. If a toolchain offers a dedicated type/borrow check command (`check_cmd`), the harness records it separately alongside the full dev binary rebuild.
@@ -29,15 +29,15 @@ Contenders **may** maintain distinct Dev and Release build configurations (just 
 
 ## 2. Runtime Benchmarking Rules
 
-- **Median of 3 Runs:** Every runtime benchmark regime is executed **3 consecutive times** (after a dedicated warmup phase) and the **median** is reported to smooth out OS scheduler and WSL2 jitter.
+- **Median of 3 or More Runs:** Every runtime benchmark regime is executed **3 consecutive times**, or more if the challenge's `runs` setting says so (after a dedicated warmup phase) and the **median** is reported to smooth out OS scheduler and WSL2 jitter.
 - **Control Client / Harness:** When benchmarking servers, a single fixed control load generator (specified in `challenge.toml`) drives every contender so server differences are isolated from client differences.
-- **Peak RSS:** Measured from `/proc/<pid>/status` (`VmHWM`) after all server regimes complete on the live process, reported in **`MB` (2 decimals)** (`kB / 1024`).
+- **Peak RSS:** For servers, measured from `/proc/<pid>/status` (`VmHWM`) after all regimes complete on the live process. For programs that run and exit, the kernel's peak for that process (`ru_maxrss`), not counting the harness. Reported in **`MB` (2 decimals)** (`kB / 1024`).
 - **Standardized Units Everywhere:**
   - Sizes & Memory: `MB` to **2 decimal places** (e.g. `0.78 MB`, `5.13 MB`)
   - Clean Build Times: `s` to **2 decimal places** (e.g. `14.23 s`)
   - Incremental Dev Build / Check Times: `ms` as **integers** (e.g. `433 ms`)
   - Latency: `µs` (`p50_us`, `p99_us`)
-  - Throughput: `req/s` (or challenge-specific ops/s)
+  - Throughput: `req/s`, `MB/s` (or challenge-specific ops/s)
 
 ---
 
@@ -53,7 +53,7 @@ Raw speed alone does not win the thunderdome. Every contender is tagged `safe = 
    - Core computational logic must live in an isolated module/crate/package with **zero I/O, zero network/filesystem access, and zero heap allocations**.
    - Compiler-enforced purity (`#![no_std]` with zero dependencies in Rust, empty `needs {}` effect signature in Blood) scores higher than convention-only isolation.
 3. **Deterministic End-to-End Verification:**
-   - Every runtime benchmark request must verify **bit-for-bit identical output** against the challenge's canonical test vectors. A single mismatch or failed request invalidates the run.
+   - Every runtime benchmark run or request must verify **bit-for-bit identical output** against the challenge's canonical test vectors. A single mismatch or failed request invalidates the run.
 4. **"Dumber AI" Handoff Survivability:**
    - How resilient is the codebase when a smaller, faster, or less capable AI model is asked to add an endpoint or refactor a module?
    - Evaluated qualitatively by: compiler strictness (exhaustiveness, effect/purity enforcement, lint denials like `unwrap_used`/`panic`), clarity of compiler diagnostics, and speed of the edit → check → unit test loop.
@@ -101,7 +101,7 @@ The generic runner lives in [`harness/thunderdome.py`](harness/thunderdome.py) a
 ### Adding a New Challenge (e.g. `02-grpc-stream`, `03-wasm-transform`, `04-scale-rebuild`)
 1. Create `challenges/<id>/SPEC.md` defining the contract, canonical test vectors, and acceptance criteria.
 2. Create `challenges/<id>/challenge.toml` declaring `[challenge]`, `[workload]`, and `[[contenders]]`.
-3. If the challenge uses a new runtime workload pattern (not `http_math`), add `harness/workloads/<workload>.py` exposing `run_workload(challenge_cfg, contenders, target, results)` and register it in `harness/workloads/__init__.py`.
+3. If the challenge uses a new runtime workload pattern (not one of the existing drivers), add `harness/workloads/<workload>.py` exposing `run_workload(challenge_cfg, contender_artifacts, contenders, runs_override)`, `extract_metrics` and `render_markdown_columns`, and optionally `check_inputs` (runs before a benchmark) and `test_contender` (runs with `test`), and register it in `harness/workloads/__init__.py`.
 4. Run `mise run build <id>`, `mise run test <id>`, and `mise run bench <id>`. The candidate goes to `results/.pending/`; `mise run accept <id>` publishes it to `results/<id>-<target>.json` and `results/<id>-<target>.md`.
 
 Optional manifest keys: `version_cmd` per contender (its first output line is recorded with each result), and `cpus` and `reference_contender` in `[challenge]` (default CPU count for `bench`, and the contender re-measured on `--only` runs to show drift).

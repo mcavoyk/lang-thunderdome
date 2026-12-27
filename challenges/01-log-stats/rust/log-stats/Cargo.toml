@@ -1,0 +1,11 @@
+[package]
+name = "log-stats"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+log-core = { path = "../log-core" }
+hashbrown = "0.17.2"
+
+[lints]
+workspace = true

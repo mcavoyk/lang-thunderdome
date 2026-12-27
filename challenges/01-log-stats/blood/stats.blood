@@ -1,0 +1,175 @@
+/// Collects parsed lines into groups and prints the report.
+namespace app.stats
+
+/// Log-linear latency histogram: exact below 16, then 16 buckets per power of two.
+const BUCKETS: u64 = 432
+
+pub fn bucket_of(v: u32) -> u64 {
+    if v < 16 { return v.to_u64() }
+    let e = 31 - v.leading_zeros().to_u64()
+    16 + (e - 4) * 16 + ((v.to_u64() >> (e - 4)) & 15)
+}
+
+pub fn bucket_floor(bucket: u64) -> u64 {
+    if bucket < 16 { return bucket }
+    (16 + (bucket - 16) % 16) << ((bucket - 16) / 16)
+}
+
+struct Group {
+    count: u64 = 0
+    errors: u64 = 0
+    bytes: u64 = 0
+    latency: u64 = 0
+    max: u32 = 0
+    histogram: [u64; 432] = [0u64; 432]
+}
+
+/// The lower edge of the bucket holding the value of rank ceil(0.99 * count).
+fn Group.p99(g: Group) -> u64 {
+    let rank = (g.count * 99 + 99) / 100
+    let seen: u64 = 0
+    for i in 0..BUCKETS {
+        seen += g.histogram[i]
+        if seen >= rank { return bucket_floor(i) }
+    }
+    0
+}
+
+/// One worker's partial result.
+pub struct Stats {
+    pub files: u64 = 0
+    malformed: u64 = 0
+    first: u64 = std.u64.MAX
+    last: u64 = 0
+    levels: [u64; 4] = [0u64; 4]
+    groups: Map<Vec<u8>, Group>
+    key: app.parser.Key
+}
+
+pub fn Stats.new() -> Stats { Stats { groups: Map.new(), key: app.parser.Key.new() } }
+
+/// Counts a line that is known to be malformed without parsing it.
+pub fn Stats.add_malformed(mut s: Stats) { s.malformed += 1 }
+
+pub fn Stats.add_line(mut s: Stats, line: [u8]) {
+    let .Some(r) = app.parser.parse_line(line, mut s.key) else {
+        s.malformed += 1
+        return
+    }
+    s.first = std.num.min(s.first, r.time)
+    s.last = std.num.max(s.last, r.time)
+    s.levels[level_index(r.level)] += 1
+    let i = match s.groups.index_of_slice_opt(s.key.view_of()) {
+        .Some(i) => i,
+        .None => s.groups.put(s.key.view_of().to_vec(), Group {}),
+    }
+    let g = s.groups.values_view_mut()
+    g[i].count += 1
+    if r.status >= 500 { g[i].errors += 1 }
+    g[i].bytes += r.size.to_u64()
+    g[i].latency += r.latency.to_u64()
+    g[i].max = std.num.max(g[i].max, r.latency)
+    g[i].histogram[bucket_of(r.latency)] += 1
+}
+
+@inline
+fn level_index(level: app.parser.Level) -> u64 {
+    match level { .Debug => 0, .Info => 1, .Warn => 2, .Error => 3 }
+}
+
+pub fn Stats.merge(mut s: Stats, move other: Stats) {
+    s.files += other.files
+    s.malformed += other.malformed
+    s.first = std.num.min(s.first, other.first)
+    s.last = std.num.max(s.last, other.last)
+    for i in 0u64..4 { s.levels[i] += other.levels[i] }
+    for entry in move other.groups.into_entries() {
+        let (key, theirs) = move entry
+        let .Some(i) = s.groups.index_of_opt(key) else {
+            s.groups.insert(move key, move theirs)
+            continue
+        }
+        let g = s.groups.values_view_mut()
+        g[i].count += theirs.count
+        g[i].errors += theirs.errors
+        g[i].bytes += theirs.bytes
+        g[i].latency += theirs.latency
+        g[i].max = std.num.max(g[i].max, theirs.max)
+        for b in 0..BUCKETS { g[i].histogram[b] += theirs.histogram[b] }
+    }
+}
+
+fn push_time(mut out: std.bytes.Bytes, time: u64) {
+    let digits = [0u8; 17]
+    let rest = time
+    for i in 0u64..17 {
+        digits[16 - i] = '0' + (rest % 10).to_u8()
+        rest = rest / 10
+    }
+    for i in 0u64..17 {
+        match i {
+            4 | 6 => out.push_byte('-'),
+            8 => out.push_byte('T'),
+            10 | 12 => out.push_byte(':'),
+            14 => out.push_byte('.'),
+            _ => {}
+        }
+        out.push_byte(digits[i])
+    }
+    out.push_byte('Z')
+}
+
+fn push_field(mut out: std.bytes.Bytes, name: str, value: u64) {
+    out.push_str(name)
+    out.push_byte('\t')
+    out.push_u64(value)
+    out.push_byte('\n')
+}
+
+pub fn Stats.report(s: Stats) -> std.bytes.Bytes {
+    let keys = s.groups.keys_view()
+    let groups = s.groups.values_view()
+    let order: Vec<u64> = Vec.with_capacity(groups.len())
+    let valid: u64 = 0
+    for i in 0..groups.len() {
+        order.push(i)
+        valid += groups[i].count
+    }
+    order.sort_by { (a: u64, b: u64) -> std.Ordering =>
+        if groups[a].count != groups[b].count {
+            groups[b].count.cmp(groups[a].count)
+        } else {
+            std.bytes.cmp(keys[a], keys[b])
+        }
+    }
+
+    let out = std.bytes.Bytes.new()
+    push_field(mut out, "files", s.files)
+    push_field(mut out, "lines", valid + s.malformed)
+    push_field(mut out, "valid", valid)
+    push_field(mut out, "malformed", s.malformed)
+    if valid == 0 {
+        out.push_str("first\t-\nlast\t-\n")
+    } else {
+        out.push_str("first\t")
+        push_time(mut out, s.first)
+        out.push_str("\nlast\t")
+        push_time(mut out, s.last)
+        out.push_byte('\n')
+    }
+    push_field(mut out, "DEBUG", s.levels[0])
+    push_field(mut out, "INFO", s.levels[1])
+    push_field(mut out, "WARN", s.levels[2])
+    push_field(mut out, "ERROR", s.levels[3])
+    out.push_str("service\tmethod\troute\tcount\terrors\tbytes\tavg_us\tp99_us\tmax_us\n")
+    for i in order {
+        let g = groups[i]
+        out.push_bytes(keys[i])
+        for value in [g.count, g.errors, g.bytes, g.latency / g.count, g.p99(), g.max.to_u64()] {
+            out.push_byte('\t')
+            out.push_u64(value)
+        }
+        out.push_byte('\n')
+    }
+    out
+}

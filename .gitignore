@@ -1,6 +1,7 @@
 # Build outputs across all challenges
 challenges/*/go/bin/
 challenges/*/go/bin-*/
+challenges/*/go/.gocache/
 challenges/*/rust/target/
 challenges/*/rust/target-*/
 challenges/*/blood/bin/

@@ -11,12 +11,12 @@ All challenges and contenders are evaluated against a frozen v1.0 rubric (see [`
 | Area | Rule |
 | :--- | :--- |
 | **Zero `unsafe`** | `safe = true` contenders forbid `unsafe` blocks/raw pointer casts in app code (compiler-enforced preferred). Unsafe languages (e.g. C++20) are `safe = false` reference ceilings only. |
-| **Runtime & Memory** | Warmup + **median of 3 runs** against a fixed control load generator, reporting throughput (`req/s`), latency (`µs`), and live server Peak RSS (`VmHWM`, `MB`). |
+| **Runtime & Memory** | Warmup + **median of 3 or more runs** (set per challenge), reporting throughput (`MB/s` or `req/s`), latency (`µs`, servers only), and Peak RSS (`MB`). |
 | **Dev Profile** | Warm dependencies, apply a 1-line no-op edit at the challenge's edit marker, and time the incremental rebuild in `ms` (plus dedicated `check_cmd` if available). |
 | **Release Profile** | Clean release outputs (warm package cache, no network) and measure clean build time (`s`) and stripped binary sizes (`MB`). |
 | **AI Handoff Survivability** | Evaluated on compiler strictness, diagnostic clarity, and edit → check → test loop speed for AI models. |
 | **Pure Core Logic** | Core logic lives in an isolated module with zero I/O and zero heap allocations (compiler-enforced `#![no_std]` / empty `needs {}` preferred). |
-| **Deterministic E2E** | Every request verifies bit-for-bit identical output against canonical test vectors; any mismatch or failure invalidates the run. |
+| **Deterministic E2E** | Every run or request verifies bit-for-bit identical output against canonical test vectors; any mismatch or failure invalidates the run. |
 | **Target Architectures** | Target-aware (`--target`) across `linux-x64`, `linux-arm64` (native or cross-compile), and `wasm32`. |
 
 ## Challenges
@@ -25,7 +25,7 @@ More challenges are planned and will be added under `challenges/` using the same
 
 | Challenge | Description | Contenders | Spec | Latest Results |
 | :--- | :--- | :--- | :--- | :--- |
-| `01-http-math` | HTTP/1.1 JSON math server + concurrent load-generator CLI | Go (`net/http` & `gnet`), Rust (LLVM & Forge), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/01-http-math/SPEC.md) | [`01-http-math-linux-x64.md`](results/01-http-math-linux-x64.md) |
+| `01-log-stats` | Command-line program that summarizes 4 GiB of access logs, on 1 and 8 CPUs | Go, Rust (LLVM & Forge), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/01-log-stats/SPEC.md) | [`01-log-stats-linux-x64.md`](results/01-log-stats-linux-x64.md) |
 | `02-scale-rebuild` | Generated 256-module DAG incremental rebuild & edit → test loop | Rust (LLVM & Forge), Blood, Go, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/02-scale-rebuild/SPEC.md) | [`02-scale-rebuild-linux-x64.md`](results/02-scale-rebuild-linux-x64.md) |
 
 ## Quick Start
@@ -39,22 +39,22 @@ mise trust && mise install
 mise run list
 
 # Build release binaries for a challenge
-mise run build 01-http-math
+mise run build 01-log-stats
 
 # Run unit tests across contenders
-mise run test 01-http-math
+mise run test 01-log-stats
 
-# Run the full standardized benchmark suite (median of 3 runs), then publish it
-mise run bench 01-http-math
-mise run compare 01-http-math
-mise run accept 01-http-math
+# Run the full standardized benchmark suite, then publish it
+mise run bench 01-log-stats
+mise run compare 01-log-stats
+mise run accept 01-log-stats
 
 # Re-render a Markdown table from a saved JSON snapshot
-mise run render results/01-http-math-linux-x64.json
+mise run render results/01-log-stats-linux-x64.json
 
 # Filter contenders or target another architecture
-mise run build 01-http-math -- --target linux-arm64
-mise run bench 01-http-math -- --only go,rust-llvm
+mise run build 02-scale-rebuild -- --target linux-arm64
+mise run bench 01-log-stats -- --only go,rust-llvm
 ```
 
 ## Publishing Results
@@ -101,22 +101,23 @@ lang-thunderdome/
 ├── mise.toml                    # Tool pins + generic build/test/bench/compare/accept tasks
 ├── harness/
 │   ├── thunderdome.py           # Generic multi-challenge, multi-target CLI runner
+│   ├── launch.c, launcher.py    # Run a program on chosen CPUs and measure time & memory
 │   ├── snapshots.py             # Merge, compare, render and publish result snapshots
 │   ├── tests/                   # Harness unit tests (mise run test-harness)
-│   └── workloads/               # Pluggable runtime workload drivers (e.g. http_math.py)
+│   └── workloads/               # Pluggable runtime workload drivers (e.g. log_stats.py)
 ├── challenges/
-│   └── 01-http-math/            # Challenge 01: HTTP/1.1 JSON math server + load-generator CLI
+│   └── 01-log-stats/            # Challenge 01: parallel access log statistics
 │       ├── SPEC.md              # Contract, canonical test vectors & acceptance criteria
 │       ├── challenge.toml       # Challenge manifest, workload config & contender definitions
 │       ├── blood/               # Blood implementation
 │       ├── cpp/                 # C++20 implementation (Fil-C & ftlc)
-│       ├── go/                  # Go implementation (stdlib net/http)
-│       ├── go-gnet/             # Go implementation (gnet/v2 + unix sockets)
+│       ├── generator/           # Writes the logs, edge cases & expected reports to generated/
+│       ├── go/                  # Go implementation
 │       └── rust/                # Rust implementation (LLVM & Forge)
 │   # └── 02-<next-challenge>/   # Future challenges plug in here
 ├── results/                     # Machine-readable JSON snapshots + rendered Markdown tables
-│   ├── 01-http-math-linux-x64.json
-│   └── 01-http-math-linux-x64.md
+│   ├── 01-log-stats-linux-x64.json
+│   └── 01-log-stats-linux-x64.md
 └── findings/                    # Reproducible upstream compiler/stdlib issues found while benchmarking
     └── blood/                   # Drafted issue reports with minimal reproducers
 ```

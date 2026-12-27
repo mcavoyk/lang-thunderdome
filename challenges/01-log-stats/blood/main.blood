@@ -1,0 +1,26 @@
+/// Prints a summary of a folder of access logs. See SPEC.md.
+namespace app.main
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args_bytes()
+        if args.len() != 1 {
+            std.sys.Stdio.eprintln("usage: log-stats <folder>")
+            return 2
+        }
+        try {
+            let stats = app.scan.folder(std.path.OsPath.from_bytes(args[0]))?
+            std.sys.Stdio.write_out(stats.report())?
+            0
+        } catch {
+            app.scan.Failure { message } => {
+                std.sys.Stdio.eprintln("log-stats: $message")
+                1
+            }
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("log-stats: stdout: $kind")
+                1
+            }
+        }
+    }
+}

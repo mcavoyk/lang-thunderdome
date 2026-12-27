@@ -15,7 +15,7 @@
 mise run list
 mise run test  <challenge> -- --only blood
 mise run build <challenge> -- --only blood
-mise run bench 01-http-math                  # published with all 24 CPUs
+mise run bench 01-log-stats                  # 8 CPUs, set in challenge.toml
 mise run bench 02-scale-rebuild              # 8 CPUs, set in challenge.toml
 mise run compare <challenge>                 # published vs pending
 mise run accept <challenge>                  # publish pending to results/
@@ -29,19 +29,20 @@ mise run test-harness                        # harness unit tests
 - **`bench` writes to `results/.pending/`**, never `results/`; `accept` publishes. `--only` re-measures those contenders and keeps the other rows. Use `--out-dir <tmp>` for experiments.
 - **Keep the CPU count the same** as the published snapshot (see its header). `--only` runs refuse a mismatch; full runs only warn.
 - **Never hand-edit `results/`.** Change the manifest or harness, re-run and `accept`.
-- `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache. Run `01-http-math` first.
+- `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache.
+- `01-log-stats` keeps 4 GiB of generated logs in `generated/`. After a generator or `[workload]` change, copy the hashes `generate.py` prints into `challenge.toml`; `bench` refuses to start if they differ.
 - Benchmarks temporarily edit source at `*_EDIT_MARKER` comments. Keep the markers, and check `git status` if a run is interrupted.
 
 ## Code rules
 
 - Don't change the algorithm, test vectors or expected checksums to help a contender. Every implementation must do the same work.
 - No `unsafe` in contenders marked `safe = true`. Core math stays free of I/O and heap allocation.
-- `challenges/02-scale-rebuild/generated/` is gitignored output. Edit `generator/generate.py` instead.
+- `challenges/*/generated/` is gitignored output. Edit the challenge's `generator/` instead.
 
 ## Upgrading a toolchain
 
 1. Install it, and read its release notes for migrations.
-2. Update the version in `name` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
-3. Refresh lockfiles. For Blood, run `blood pkg update` in `challenges/01-http-math/blood`; its `http` dependency is pinned to the compiler's release tag.
+2. Update the version in `name` and `hash_map` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
+3. Refresh lockfiles.
 4. Run tests, then full benchmarks for both challenges, `accept` them, and commit the regenerated `results/`.
 5. Re-check any affected `findings/`. Each records the version it was measured on, so don't bump that version without re-measuring.
