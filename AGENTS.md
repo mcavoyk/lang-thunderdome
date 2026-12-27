@@ -1,0 +1,44 @@
+# AGENTS.md
+
+## Purpose
+
+`lang-thunderdome` is a reproducible benchmark arena comparing languages and compilers (Go, Rust via LLVM and Forge, Blood, C++ via Fil-C and ftlc) on build speed, incremental rebuilds, binary size, memory, runtime performance and safety. The product is **trustworthy numbers**: fairness and reproducibility matter more than making any contender look good.
+
+- [`README.md`](README.md): overview, quick start, repo layout
+- [`RUBRIC.md`](RUBRIC.md): frozen v1.0 scoring rules, and how to add challenges, contenders and targets
+- `challenges/<id>/SPEC.md`: the contract each implementation must meet
+- `challenges/<id>/challenge.toml`: contender names, build/test commands and workload settings
+
+## Commands
+
+```sh
+mise run list
+mise run test  <challenge> -- --only blood
+mise run build <challenge> -- --only blood
+mise run bench 01-http-math                  # published with all 24 CPUs
+mise run bench 02-scale-rebuild -- --cpus 8  # published with 8 CPUs
+```
+
+## Benchmarking rules
+
+- **Run benchmarks alone.** Never run two at once, or alongside builds or tests. Tests and builds of different challenges may overlap.
+- **Warm caches first.** In a fresh clone or worktree, run `test` and `build` before `bench`; otherwise "clean build" times include one-off dependency and stdlib compilation.
+- **`bench` overwrites `results/`.** `--only` writes a snapshot with *only* those contenders, so use `--out-dir <tmp>` for partial or experimental runs and do a full run to publish.
+- **Keep the CPU count the same** as the published snapshot (see its header), or the numbers are not comparable.
+- **Never hand-edit `results/`.** Change the manifest or harness and re-run.
+- `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache. Run `01-http-math` first.
+- Benchmarks temporarily edit source at `*_EDIT_MARKER` comments. Keep the markers, and check `git status` if a run is interrupted.
+
+## Code rules
+
+- Don't change the algorithm, test vectors or expected checksums to help a contender. Every implementation must do the same work.
+- No `unsafe` in contenders marked `safe = true`. Core math stays free of I/O and heap allocation.
+- `challenges/02-scale-rebuild/generated/` is gitignored output. Edit `generator/generate.py` instead.
+
+## Upgrading a toolchain
+
+1. Install it, and read its release notes for migrations.
+2. Update the version in `name` in each `challenge.toml`, and in any `SPEC.md` that mentions it.
+3. Refresh lockfiles. For Blood, run `blood pkg update` in `challenges/01-http-math/blood`; its `http` dependency is pinned to the compiler's release tag.
+4. Run tests, then full benchmarks for both challenges, and commit the regenerated `results/`.
+5. Re-check any affected `findings/`. Each records the version it was measured on, so don't bump that version without re-measuring.

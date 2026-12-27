@@ -145,7 +145,7 @@ build_cmd = "forge build --target-dir target-forge --bin math-server"
 
 [[contenders]]
 id = "blood"
-name = "Blood 0.0.23"
+name = "Blood 0.0.25"
 language = "blood"
 dir = "blood"
 safe = true

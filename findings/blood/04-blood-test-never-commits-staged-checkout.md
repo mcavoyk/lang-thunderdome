@@ -2,6 +2,8 @@
 
 > **Upstream Status:** Related to **[#6952](https://github.com/anomalyco/blood/issues/6952)** (OPEN, `P1`: *"After an edit, `blood test` saves none of its checking: each rerun does it again until `blood check` runs"*) and **[#5508](https://github.com/anomalyco/blood/issues/5508)** (OPEN, `P1`: *"`[compiler] blood test` never moves the store head, so a test that reaches a definition added since then loses its cached pass on every unrelated addition"*). Kept here as a standalone Linux x86-64 reproducer isolating the `fallback_full_stage` (`query.fallback = "non_fn_edit"`) impact on iterative function-body test loops and showing that `blood build --dev` does not clear it.
 
+> **0.0.25 re-test (2026-12-27):** The slowdown no longer reproduces for `pub const` edits. Test runs after the const edit stay on the incremental path (`stage` ~17–22 ms, no `fallback_full_stage`; 0.0.23 on the same machine: ~350–360 ms). `blood test` still reports `store_commit = 0.000 ms`. Struct-field and signature edits were not re-tested. Measurements below are from 0.0.23.
+
 ## Summary
 
 On an empty store, `blood test` commits the initial staged checkout (`store_commit` runs). On any subsequent edit, however, `blood test` prepares the checkout as a read and does not commit the updated staged checkout back to the store (`store_commit = 0.000 ms`, `receipt_write = 0.000 ms` — `was_cold` in `compiler/drive/session/edit.blood`).

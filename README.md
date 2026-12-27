@@ -26,7 +26,7 @@ More challenges are planned and will be added under `challenges/` using the same
 | Challenge | Description | Contenders | Spec | Latest Results |
 | :--- | :--- | :--- | :--- | :--- |
 | `01-http-math` | HTTP/1.1 JSON math server + concurrent load-generator CLI | Go (`net/http` & `gnet`), Rust (LLVM & Forge), Blood, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/01-http-math/SPEC.md) | [`01-http-math-linux-x64.md`](results/01-http-math-linux-x64.md) |
-| `02-scale-rebuild` | Generated 64-module DAG incremental rebuild & edit → test loop | Rust (LLVM & Forge), Blood, Go, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/02-scale-rebuild/SPEC.md) | [`02-scale-rebuild-linux-x64.md`](results/02-scale-rebuild-linux-x64.md) |
+| `02-scale-rebuild` | Generated 256-module DAG incremental rebuild & edit → test loop | Rust (LLVM & Forge), Blood, Go, C++ (Fil-C & ftlc) | [`SPEC.md`](challenges/02-scale-rebuild/SPEC.md) | [`02-scale-rebuild-linux-x64.md`](results/02-scale-rebuild-linux-x64.md) |
 
 ## Quick Start
 
@@ -75,6 +75,7 @@ All challenge implementations live under `challenges/<challenge-id>/` so new cha
 
 ```text
 lang-thunderdome/
+├── AGENTS.md                    # Guidance for AI coding agents
 ├── README.md
 ├── RUBRIC.md                    # Frozen scoring rubric, units, safety guardrails & extension guide
 ├── mise.toml                    # Tool pins + generic build/test/bench/render tasks

@@ -2,6 +2,8 @@
 
 > **Upstream Status:** Already tracked in **[#5920](https://github.com/anomalyco/blood/issues/5920)** (OPEN, `P1`: *"`[compiler] blood check` after changing a constant or a struct is slower than a check from an empty store (patch included)"*) and related to **[#4181](https://github.com/anomalyco/blood/issues/4181)** (OPEN, `has-pr`: *"`[compiler] check` stages the whole workspace again after an added, removed or misspelled name"*). Kept here as a standalone Linux x86-64 reproducer covering `blood build --dev` (including unreferenced `pub const` edits where `check` does 0 checks and `emit` does 0 units).
 
+> **0.0.25 re-test (2026-12-27):** Fixed for `pub const` value edits. The warm unused-const `build --dev` no longer hits `fallback_full_stage`: wall 408.5 → 33.5 ms, `stage` 351.4 → 18.6 ms against 0.0.23 on the same machine. Struct edits were not re-tested. Measurements below are from 0.0.23.
+
 ## Summary
 
 Editing the value of a single top-level `pub const`—even an **unreferenced** constant where `check` performs `0` checks (`~3 ms`) and `emit`/`link` perform `0` work (`0.0 ms`)—causes `checkout_edit` (`compiler/drive/session/edit.blood`) to return `.None` (`query.fallback = "non_fn_edit"`) and falls through to `fallback_full_stage`.

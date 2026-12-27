@@ -11,7 +11,7 @@ runs = 3
 modules = 256
 rounds = 16
 seed = 42
-expected_checksum = 5074788029840016863
+expected_checksum = 3239791446832001242
 
 # --- Contenders ---
 
@@ -124,7 +124,7 @@ core_replacement = "pub const CORE_REV: u64 = {nonce}; // CORE_EDIT_MARKER"
 
 [[contenders]]
 id = "blood"
-name = "Blood 0.0.23"
+name = "Blood 0.0.25"
 language = "blood"
 dir = "generated/blood"
 safe = true
