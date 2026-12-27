@@ -18,15 +18,15 @@ description = "List all registered benchmark challenges"
 run = "python3 harness/thunderdome.py list"
 
 [tasks.build]
-description = "Build release binaries for a challenge (e.g. mise run build 01-http-math)"
+description = "Build release binaries for a challenge (e.g. mise run build 01-log-stats)"
 run = "python3 harness/thunderdome.py build"
 
 [tasks.test]
-description = "Run unit tests for a challenge (e.g. mise run test 01-http-math)"
+description = "Run unit tests for a challenge (e.g. mise run test 01-log-stats)"
 run = "python3 harness/thunderdome.py test"
 
 [tasks.bench]
-description = "Run standardized benchmark suite for a challenge (e.g. mise run bench 01-http-math)"
+description = "Run standardized benchmark suite for a challenge (e.g. mise run bench 01-log-stats)"
 run = "python3 harness/thunderdome.py bench"
 
 [tasks.render]

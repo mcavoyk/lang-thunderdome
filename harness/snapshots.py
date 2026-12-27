@@ -240,6 +240,8 @@ def _format(value: float | None, unit: str) -> str:
         return f"{value / 1_048_576:.2f} MB"
     if unit in ("s", "MB"):
         return f"{value:.2f} {unit}"
+    if unit == "x":
+        return f"{value:.2f}x"
     return f"{value:,.0f} {unit}"
 
 

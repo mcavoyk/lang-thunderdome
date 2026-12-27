@@ -1,0 +1,49 @@
+namespace app.scan
+
+test "latency buckets" {
+    let cases: Vec<(u32, u64, u64)> = [
+        (15, 15, 15), (16, 16, 16), (1000, 111, 992), (90412, 214, 90112), (999999999, 429, 973078528)
+    ]
+    for (value, bucket, floor) in cases {
+        assert app.stats.bucket_of(value) == bucket
+        assert app.stats.bucket_floor(bucket) == floor
+    }
+}
+
+test "worked example" {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let dir = std.r#test.TempDir.with_prefix("log-stats")?
+        defer std.r#test.TempDir.close_quiet(move dir)
+        std.sys.write_text(dir.join("a.log")?, "2026-12-27T16:33:17.482Z INFO api-gateway GET /v1/users/48213 200 1834us 5120b
+2026-12-27T16:33:17.483Z ERROR billing POST /v1/invoices 503 90412us 312b
+2026-12-27T16:33:17.485Z INFO api-gateway GET /v1/users/7 200 950us 4096b
+2026-12-27T16:33:17.480Z WARN api-gateway GET /v1/users/99/orders 404 15us 0b
+2026-12-27T16:33:17.490Z INFO billing POST /v1/invoices 201 2100us 88b
+")?
+        std.sys.write_text(dir.join("b.log")?, "2026-12-27T16:33:17.491Z INFO api-gateway GET /v1/users/48213 200 us 5120b
+2026-12-27T16:33:17.492Z TRACE billing GET /v1/invoices 200 10us 10b
+2026-12-27T16:33:17.493Z INFO billing  GET /v1/invoices 200 10us 10b
+
+2026-12-27T16:33:17.494Z DEBUG search GET /v2/query 599 0us 999999999b
+2026-12-27T16:33:17.495Z INFO search GET /v2/query 200 007us 1b
+2026-12-27T24:00:00.000Z INFO search GET /v2/query 200 7us 1b
+")?
+        let stats = folder(std.path.OsPath.from_str(dir.path()))?
+        assert stats.report().to_str()? == "files\t2
+lines\t12
+valid\t6
+malformed\t6
+first\t2026-12-27T16:33:17.480Z
+last\t2026-12-27T16:33:17.494Z
+DEBUG\t1
+INFO\t3
+WARN\t1
+ERROR\t1
+service\tmethod\troute\tcount\terrors\tbytes\tavg_us\tp99_us\tmax_us
+api-gateway\tGET\t/v1/users/:id\t2\t0\t9216\t1392\t1792\t1834
+billing\tPOST\t/v1/invoices\t2\t1\t400\t46256\t90112\t90412
+api-gateway\tGET\t/v1/users/:id/orders\t1\t0\t0\t15\t15\t15
+search\tGET\t/v2/query\t1\t1\t999999999\t0\t0\t0
+"
+    }
+}

@@ -127,6 +127,8 @@ def time_incremental_edit(
     text = original.decode("utf-8")
     if marker not in text:
         raise RuntimeError(f"Edit marker '{marker}' not found in {edit_file}")
+    # A new number each time, so build caches keyed on content cannot replay an earlier edit.
+    replacement = replacement.replace("{nonce}", str(time.time_ns() % 1_000_000_000))
     modified = text.replace(marker, replacement, 1).encode("utf-8")
     try:
         edit_file.write_bytes(modified)
@@ -204,15 +206,22 @@ def cmd_test(args: argparse.Namespace) -> int:
     contenders = filter_contenders(cfg, args.only)
     env = build_env()
     maybe_prepare_challenge(cdir, cfg, env)
+    # Optional: a workload can also test each contender's release binary.
+    test_contender = getattr(get_workload(cfg["challenge"]["workload"]), "test_contender", None)
 
     ran = 0
     for c in contenders:
         test_cmd = c.get("test_cmd")
-        if not test_cmd:
+        if not test_cmd and not test_contender:
             continue
         work_dir = cdir / c["dir"]
-        print(f"[test] {c['name']} ({c['id']}): {test_cmd}")
-        run_shell(test_cmd, work_dir, env)
+        if test_cmd:
+            print(f"[test] {c['name']} ({c['id']}): {test_cmd}", flush=True)
+            run_shell(test_cmd, work_dir, env)
+        if test_contender:
+            rel = resolve_release_cfg(c, detect_host_target())
+            run_shell(rel["build_cmd"], work_dir, env)
+            test_contender(cfg, cdir, c, {name: work_dir / path for name, path in rel["artifacts"].items()})
         ran += 1
     if ran == 0:
         print("No contenders with unit tests matched.")
@@ -454,6 +463,9 @@ def cmd_bench(args: argparse.Namespace) -> int:
 
     env = build_env()
     maybe_prepare_challenge(cdir, cfg, env)
+    # Optional: a workload can check its inputs before anything is measured.
+    if check_inputs := getattr(get_workload(ch["workload"]), "check_inputs", None):
+        check_inputs(cfg, cdir)
     commit, dirty = git_state()
     versions = {c["id"]: toolchain_version(c, cdir / c["dir"], env) for c in contenders}
 
@@ -524,7 +536,7 @@ def main() -> int:
     p_list.set_defaults(func=cmd_list)
 
     p_build = sub.add_parser("build", help="Build release artifacts for a challenge")
-    p_build.add_argument("challenge", nargs="?", default="01-http-math")
+    p_build.add_argument("challenge", nargs="?", default="01-log-stats")
     p_build.add_argument("--target", help="Target architecture (e.g. linux-x64, linux-arm64, wasm32)")
     p_build.add_argument("--only", help="Comma-separated contender IDs to build")
     p_build.add_argument("--clean", action="store_true", help="Clean release outputs before building")
@@ -532,13 +544,13 @@ def main() -> int:
     p_build.set_defaults(func=cmd_build)
 
     p_test = sub.add_parser("test", help="Run unit tests for a challenge")
-    p_test.add_argument("challenge", nargs="?", default="01-http-math")
+    p_test.add_argument("challenge", nargs="?", default="01-log-stats")
     p_test.add_argument("--only", help="Comma-separated contender IDs to test")
     p_test.add_argument("--cpus", type=int, help="Pin process + children to N CPU cores via sched_setaffinity")
     p_test.set_defaults(func=cmd_test)
 
     p_bench = sub.add_parser("bench", help="Run full benchmark suite for a challenge")
-    p_bench.add_argument("challenge", nargs="?", default="01-http-math")
+    p_bench.add_argument("challenge", nargs="?", default="01-log-stats")
     p_bench.add_argument("--target", help="Target architecture (default: host)")
     p_bench.add_argument("--only", help="Comma-separated contender IDs to benchmark")
     p_bench.add_argument("--runs", type=int, help="Override median run count (default from challenge.toml)")

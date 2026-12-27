@@ -1,0 +1,776 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-27T19:06:36Z",
+  "challenge": {
+    "id": "01-log-stats",
+    "name": "Parallel Log Statistics",
+    "workload": "log_stats",
+    "default_target": "linux-x64",
+    "supported_targets": [
+      "linux-x64"
+    ],
+    "prepare_cmd": "python3 generator/generate.py --if-missing",
+    "cpus": 8,
+    "reference_contender": "rust-llvm"
+  },
+  "workload": {
+    "runs": 5,
+    "cpu_counts": [
+      1,
+      8
+    ],
+    "test_cpu_counts": [
+      1,
+      2,
+      3,
+      8
+    ],
+    "seed": 42,
+    "dataset_scale": 4,
+    "dataset_sha256": "ef1d167b761d71407fcb4c8ccd1e0f96ab225cd8930c7090339afba4a6370d83",
+    "report_sha256": "d64d620aab33052a56aac9ec9e2424f4dedfad0ed22917d46af6188fe97dfa6d"
+  },
+  "target": "linux-x64",
+  "cross_compiled": false,
+  "runs": 5,
+  "host": {
+    "target": "linux-x64",
+    "system": "Linux",
+    "machine": "x86_64",
+    "cpus": 8
+  },
+  "contenders": [
+    {
+      "id": "go",
+      "name": "Go 1.27",
+      "language": "go",
+      "safe": true,
+      "clean_build_s": 0.19,
+      "artifacts": {
+        "app": {
+          "path": "challenges/01-log-stats/go/bin/log-stats",
+          "bytes": 1724576,
+          "mb": 1.64
+        }
+      },
+      "dev": {
+        "incremental_ms": 198,
+        "check_ms": null
+      },
+      "runtime": {
+        "dataset_mb": 4096.05,
+        "tests": {
+          "1": {
+            "cpus": 1,
+            "mb_s": 713.8,
+            "wall_s": 5.7385,
+            "wall_min_s": 5.6986,
+            "wall_max_s": 5.9332,
+            "cpu_s": 5.733,
+            "peak_rss_mb": 5.2,
+            "runs": [
+              {
+                "mb_s": 706.4,
+                "wall_s": 5.7982,
+                "user_s": 5.533,
+                "sys_s": 0.248,
+                "peak_rss_mb": 5.2
+              },
+              {
+                "mb_s": 715.6,
+                "wall_s": 5.7243,
+                "user_s": 5.507,
+                "sys_s": 0.212,
+                "peak_rss_mb": 5.2
+              },
+              {
+                "mb_s": 690.4,
+                "wall_s": 5.9332,
+                "user_s": 5.675,
+                "sys_s": 0.252,
+                "peak_rss_mb": 5.2
+              },
+              {
+                "mb_s": 713.8,
+                "wall_s": 5.7385,
+                "user_s": 5.489,
+                "sys_s": 0.244,
+                "peak_rss_mb": 5.2
+              },
+              {
+                "mb_s": 718.8,
+                "wall_s": 5.6986,
+                "user_s": 5.413,
+                "sys_s": 0.276,
+                "peak_rss_mb": 5.2
+              }
+            ]
+          },
+          "8": {
+            "cpus": 8,
+            "mb_s": 4158.3,
+            "wall_s": 0.985,
+            "wall_min_s": 0.9471,
+            "wall_max_s": 1.0095,
+            "cpu_s": 7.481,
+            "peak_rss_mb": 14.57,
+            "runs": [
+              {
+                "mb_s": 4057.6,
+                "wall_s": 1.0095,
+                "user_s": 7.578,
+                "sys_s": 0.28,
+                "peak_rss_mb": 14.56
+              },
+              {
+                "mb_s": 4068.1,
+                "wall_s": 1.0069,
+                "user_s": 7.628,
+                "sys_s": 0.244,
+                "peak_rss_mb": 14.76
+              },
+              {
+                "mb_s": 4324.8,
+                "wall_s": 0.9471,
+                "user_s": 7.167,
+                "sys_s": 0.272,
+                "peak_rss_mb": 14.57
+              },
+              {
+                "mb_s": 4158.3,
+                "wall_s": 0.985,
+                "user_s": 7.182,
+                "sys_s": 0.3,
+                "peak_rss_mb": 14.57
+              },
+              {
+                "mb_s": 4245.2,
+                "wall_s": 0.9649,
+                "user_s": 7.178,
+                "sys_s": 0.26,
+                "peak_rss_mb": 15.14
+              }
+            ]
+          }
+        },
+        "speedup": 5.83,
+        "peak_rss_mb": 14.57
+      },
+      "notes": {},
+      "measured_at_utc": "2026-12-27T18:49:55Z",
+      "toolchain_version": "go version go1.27.4 linux/amd64",
+      "git_commit": "dbdc5f97a764faee5d6e88ac55dca29ac17881e6",
+      "git_dirty": false
+    },
+    {
+      "id": "rust-llvm",
+      "name": "Rust (LLVM)",
+      "language": "rust",
+      "safe": true,
+      "clean_build_s": 2.55,
+      "artifacts": {
+        "app": {
+          "path": "challenges/01-log-stats/rust/target-llvm/release/log-stats",
+          "bytes": 396144,
+          "mb": 0.38
+        }
+      },
+      "dev": {
+        "incremental_ms": 278,
+        "check_ms": null
+      },
+      "runtime": {
+        "dataset_mb": 4096.05,
+        "tests": {
+          "1": {
+            "cpus": 1,
+            "mb_s": 626.7,
+            "wall_s": 6.536,
+            "wall_min_s": 6.3958,
+            "wall_max_s": 6.5559,
+            "cpu_s": 6.45,
+            "peak_rss_mb": 4.36,
+            "runs": [
+              {
+                "mb_s": 640.4,
+                "wall_s": 6.3958,
+                "user_s": 6.151,
+                "sys_s": 0.24,
+                "peak_rss_mb": 4.36
+              },
+              {
+                "mb_s": 640.1,
+                "wall_s": 6.3988,
+                "user_s": 6.133,
+                "sys_s": 0.264,
+                "peak_rss_mb": 4.36
+              },
+              {
+                "mb_s": 626.5,
+                "wall_s": 6.5377,
+                "user_s": 6.079,
+                "sys_s": 0.371,
+                "peak_rss_mb": 4.36
+              },
+              {
+                "mb_s": 624.8,
+                "wall_s": 6.5559,
+                "user_s": 6.227,
+                "sys_s": 0.223,
+                "peak_rss_mb": 4.36
+              },
+              {
+                "mb_s": 626.7,
+                "wall_s": 6.536,
+                "user_s": 6.253,
+                "sys_s": 0.272,
+                "peak_rss_mb": 4.3
+              }
+            ]
+          },
+          "8": {
+            "cpus": 8,
+            "mb_s": 4336.8,
+            "wall_s": 0.9445,
+            "wall_min_s": 0.9356,
+            "wall_max_s": 0.9614,
+            "cpu_s": 7.45,
+            "peak_rss_mb": 10.93,
+            "runs": [
+              {
+                "mb_s": 4377.9,
+                "wall_s": 0.9356,
+                "user_s": 7.149,
+                "sys_s": 0.244,
+                "peak_rss_mb": 11.3
+              },
+              {
+                "mb_s": 4316.1,
+                "wall_s": 0.949,
+                "user_s": 7.24,
+                "sys_s": 0.271,
+                "peak_rss_mb": 10.93
+              },
+              {
+                "mb_s": 4344.9,
+                "wall_s": 0.9427,
+                "user_s": 7.111,
+                "sys_s": 0.316,
+                "peak_rss_mb": 11.3
+              },
+              {
+                "mb_s": 4336.8,
+                "wall_s": 0.9445,
+                "user_s": 7.153,
+                "sys_s": 0.296,
+                "peak_rss_mb": 10.93
+              },
+              {
+                "mb_s": 4260.4,
+                "wall_s": 0.9614,
+                "user_s": 7.208,
+                "sys_s": 0.347,
+                "peak_rss_mb": 10.93
+              }
+            ]
+          }
+        },
+        "speedup": 6.92,
+        "peak_rss_mb": 10.93
+      },
+      "notes": {},
+      "measured_at_utc": "2026-12-27T18:49:55Z",
+      "toolchain_version": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "git_commit": "dbdc5f97a764faee5d6e88ac55dca29ac17881e6",
+      "git_dirty": false
+    },
+    {
+      "id": "rust-forge",
+      "name": "Rust (Forge)",
+      "language": "rust",
+      "safe": true,
+      "clean_build_s": 0.39,
+      "artifacts": {
+        "app": {
+          "path": "challenges/01-log-stats/rust/target-forge/release/log-stats",
+          "bytes": 434984,
+          "mb": 0.41
+        }
+      },
+      "dev": {
+        "incremental_ms": 342,
+        "check_ms": null
+      },
+      "runtime": {
+        "dataset_mb": 4096.05,
+        "tests": {
+          "1": {
+            "cpus": 1,
+            "mb_s": 694.5,
+            "wall_s": 5.8982,
+            "wall_min_s": 5.6561,
+            "wall_max_s": 5.9882,
+            "cpu_s": 5.777,
+            "peak_rss_mb": 4.32,
+            "runs": [
+              {
+                "mb_s": 724.2,
+                "wall_s": 5.6561,
+                "user_s": 5.365,
+                "sys_s": 0.288,
+                "peak_rss_mb": 4.32
+              },
+              {
+                "mb_s": 714.7,
+                "wall_s": 5.7308,
+                "user_s": 5.459,
+                "sys_s": 0.236,
+                "peak_rss_mb": 4.32
+              },
+              {
+                "mb_s": 694.5,
+                "wall_s": 5.8982,
+                "user_s": 5.456,
+                "sys_s": 0.321,
+                "peak_rss_mb": 4.32
+              },
+              {
+                "mb_s": 694.0,
+                "wall_s": 5.9019,
+                "user_s": 5.724,
+                "sys_s": 0.176,
+                "peak_rss_mb": 4.25
+              },
+              {
+                "mb_s": 684.0,
+                "wall_s": 5.9882,
+                "user_s": 5.733,
+                "sys_s": 0.252,
+                "peak_rss_mb": 4.32
+              }
+            ]
+          },
+          "8": {
+            "cpus": 8,
+            "mb_s": 4988.0,
+            "wall_s": 0.8212,
+            "wall_min_s": 0.8157,
+            "wall_max_s": 0.8262,
+            "cpu_s": 6.459,
+            "peak_rss_mb": 11.11,
+            "runs": [
+              {
+                "mb_s": 4976.6,
+                "wall_s": 0.8231,
+                "user_s": 6.241,
+                "sys_s": 0.232,
+                "peak_rss_mb": 11.44
+              },
+              {
+                "mb_s": 5021.5,
+                "wall_s": 0.8157,
+                "user_s": 6.172,
+                "sys_s": 0.251,
+                "peak_rss_mb": 11.04
+              },
+              {
+                "mb_s": 4988.0,
+                "wall_s": 0.8212,
+                "user_s": 6.191,
+                "sys_s": 0.268,
+                "peak_rss_mb": 11.02
+              },
+              {
+                "mb_s": 5002.4,
+                "wall_s": 0.8188,
+                "user_s": 6.18,
+                "sys_s": 0.267,
+                "peak_rss_mb": 11.22
+              },
+              {
+                "mb_s": 4957.8,
+                "wall_s": 0.8262,
+                "user_s": 6.274,
+                "sys_s": 0.236,
+                "peak_rss_mb": 11.11
+              }
+            ]
+          }
+        },
+        "speedup": 7.18,
+        "peak_rss_mb": 11.11
+      },
+      "notes": {},
+      "measured_at_utc": "2026-12-27T18:49:55Z",
+      "toolchain_version": "forge v0.2.4 (8df6d5b6ec4e, stable channel)",
+      "git_commit": "dbdc5f97a764faee5d6e88ac55dca29ac17881e6",
+      "git_dirty": false
+    },
+    {
+      "id": "blood",
+      "name": "Blood 0.0.25",
+      "language": "blood",
+      "safe": true,
+      "clean_build_s": 1.82,
+      "artifacts": {
+        "app": {
+          "path": "challenges/01-log-stats/blood/bin/log-stats",
+          "bytes": 537088,
+          "mb": 0.51
+        }
+      },
+      "dev": {
+        "incremental_ms": 344,
+        "check_ms": 48
+      },
+      "runtime": {
+        "dataset_mb": 4096.05,
+        "tests": {
+          "1": {
+            "cpus": 1,
+            "mb_s": 642.7,
+            "wall_s": 6.3728,
+            "wall_min_s": 6.3171,
+            "wall_max_s": 6.3901,
+            "cpu_s": 6.37,
+            "peak_rss_mb": 4.87,
+            "runs": [
+              {
+                "mb_s": 642.7,
+                "wall_s": 6.3733,
+                "user_s": 6.15,
+                "sys_s": 0.22,
+                "peak_rss_mb": 4.8
+              },
+              {
+                "mb_s": 641.0,
+                "wall_s": 6.3901,
+                "user_s": 6.18,
+                "sys_s": 0.208,
+                "peak_rss_mb": 4.87
+              },
+              {
+                "mb_s": 642.7,
+                "wall_s": 6.3727,
+                "user_s": 6.139,
+                "sys_s": 0.232,
+                "peak_rss_mb": 4.87
+              },
+              {
+                "mb_s": 642.7,
+                "wall_s": 6.3728,
+                "user_s": 6.17,
+                "sys_s": 0.2,
+                "peak_rss_mb": 4.8
+              },
+              {
+                "mb_s": 648.4,
+                "wall_s": 6.3171,
+                "user_s": 6.098,
+                "sys_s": 0.216,
+                "peak_rss_mb": 4.87
+              }
+            ]
+          },
+          "8": {
+            "cpus": 8,
+            "mb_s": 4390.8,
+            "wall_s": 0.9329,
+            "wall_min_s": 0.9125,
+            "wall_max_s": 0.9351,
+            "cpu_s": 7.392,
+            "peak_rss_mb": 13.12,
+            "runs": [
+              {
+                "mb_s": 4488.6,
+                "wall_s": 0.9125,
+                "user_s": 6.998,
+                "sys_s": 0.236,
+                "peak_rss_mb": 12.74
+              },
+              {
+                "mb_s": 4383.1,
+                "wall_s": 0.9345,
+                "user_s": 7.147,
+                "sys_s": 0.256,
+                "peak_rss_mb": 13.43
+              },
+              {
+                "mb_s": 4390.8,
+                "wall_s": 0.9329,
+                "user_s": 7.103,
+                "sys_s": 0.288,
+                "peak_rss_mb": 13.12
+              },
+              {
+                "mb_s": 4408.7,
+                "wall_s": 0.9291,
+                "user_s": 7.093,
+                "sys_s": 0.268,
+                "peak_rss_mb": 12.92
+              },
+              {
+                "mb_s": 4380.2,
+                "wall_s": 0.9351,
+                "user_s": 7.197,
+                "sys_s": 0.22,
+                "peak_rss_mb": 13.12
+              }
+            ]
+          }
+        },
+        "speedup": 6.83,
+        "peak_rss_mb": 13.12
+      },
+      "notes": {},
+      "measured_at_utc": "2026-12-27T19:06:36Z",
+      "toolchain_version": "blood 0.0.25 (store vintage #e480e909)",
+      "git_commit": "946159e2f686330ce0c08586066d2f9833fd010d",
+      "git_dirty": false
+    },
+    {
+      "id": "cpp-filc",
+      "name": "C++ (Fil-C)",
+      "language": "cpp",
+      "safe": true,
+      "clean_build_s": 3.71,
+      "artifacts": {
+        "app": {
+          "path": "challenges/01-log-stats/cpp/bin-filc/log-stats",
+          "bytes": 384368,
+          "mb": 0.37
+        }
+      },
+      "dev": {
+        "incremental_ms": 792,
+        "check_ms": null
+      },
+      "runtime": {
+        "dataset_mb": 4096.05,
+        "tests": {
+          "1": {
+            "cpus": 1,
+            "mb_s": 180.8,
+            "wall_s": 22.6562,
+            "wall_min_s": 22.5141,
+            "wall_max_s": 22.8815,
+            "cpu_s": 22.642,
+            "peak_rss_mb": 28.13,
+            "runs": [
+              {
+                "mb_s": 181.1,
+                "wall_s": 22.6214,
+                "user_s": 20.995,
+                "sys_s": 1.612,
+                "peak_rss_mb": 28.39
+              },
+              {
+                "mb_s": 180.8,
+                "wall_s": 22.6562,
+                "user_s": 20.84,
+                "sys_s": 1.803,
+                "peak_rss_mb": 28.18
+              },
+              {
+                "mb_s": 179.0,
+                "wall_s": 22.8815,
+                "user_s": 21.066,
+                "sys_s": 1.702,
+                "peak_rss_mb": 28.09
+              },
+              {
+                "mb_s": 181.9,
+                "wall_s": 22.5141,
+                "user_s": 20.821,
+                "sys_s": 1.68,
+                "peak_rss_mb": 28.06
+              },
+              {
+                "mb_s": 180.7,
+                "wall_s": 22.6646,
+                "user_s": 21.063,
+                "sys_s": 1.579,
+                "peak_rss_mb": 28.13
+              }
+            ]
+          },
+          "8": {
+            "cpus": 8,
+            "mb_s": 969.4,
+            "wall_s": 4.2253,
+            "wall_min_s": 4.1745,
+            "wall_max_s": 4.2883,
+            "cpu_s": 31.99,
+            "peak_rss_mb": 214.2,
+            "runs": [
+              {
+                "mb_s": 955.2,
+                "wall_s": 4.2883,
+                "user_s": 31.221,
+                "sys_s": 0.975,
+                "peak_rss_mb": 220.33
+              },
+              {
+                "mb_s": 959.4,
+                "wall_s": 4.2694,
+                "user_s": 31.643,
+                "sys_s": 0.963,
+                "peak_rss_mb": 207.71
+              },
+              {
+                "mb_s": 970.1,
+                "wall_s": 4.2223,
+                "user_s": 31.254,
+                "sys_s": 0.736,
+                "peak_rss_mb": 214.2
+              },
+              {
+                "mb_s": 969.4,
+                "wall_s": 4.2253,
+                "user_s": 31.067,
+                "sys_s": 0.753,
+                "peak_rss_mb": 221.56
+              },
+              {
+                "mb_s": 981.2,
+                "wall_s": 4.1745,
+                "user_s": 31.093,
+                "sys_s": 0.706,
+                "peak_rss_mb": 205.73
+              }
+            ]
+          }
+        },
+        "speedup": 5.36,
+        "peak_rss_mb": 214.2
+      },
+      "notes": {},
+      "measured_at_utc": "2026-12-27T18:49:55Z",
+      "toolchain_version": "clang version 20.1.8 (Fil-C 0.687 git@github.com:pizlonator/llvm-project-deluge.git e7947f079c976fb167108f7407c20240bca0ca89)",
+      "git_commit": "dbdc5f97a764faee5d6e88ac55dca29ac17881e6",
+      "git_dirty": false
+    },
+    {
+      "id": "cpp-ftlc",
+      "name": "C++ (ftlc)",
+      "language": "cpp",
+      "safe": false,
+      "clean_build_s": 0.09,
+      "artifacts": {
+        "app": {
+          "path": "challenges/01-log-stats/cpp/bin-ftlc/log-stats",
+          "bytes": 104064,
+          "mb": 0.1
+        }
+      },
+      "dev": {
+        "incremental_ms": 56,
+        "check_ms": null
+      },
+      "runtime": {
+        "dataset_mb": 4096.05,
+        "tests": {
+          "1": {
+            "cpus": 1,
+            "mb_s": 766.5,
+            "wall_s": 5.3441,
+            "wall_min_s": 5.3371,
+            "wall_max_s": 6.104,
+            "cpu_s": 5.341,
+            "peak_rss_mb": 1.5,
+            "runs": [
+              {
+                "mb_s": 767.5,
+                "wall_s": 5.3371,
+                "user_s": 5.172,
+                "sys_s": 0.164,
+                "peak_rss_mb": 1.5
+              },
+              {
+                "mb_s": 766.5,
+                "wall_s": 5.3441,
+                "user_s": 5.117,
+                "sys_s": 0.224,
+                "peak_rss_mb": 1.5
+              },
+              {
+                "mb_s": 767.2,
+                "wall_s": 5.3388,
+                "user_s": 5.139,
+                "sys_s": 0.192,
+                "peak_rss_mb": 1.5
+              },
+              {
+                "mb_s": 730.3,
+                "wall_s": 5.6084,
+                "user_s": 5.242,
+                "sys_s": 0.271,
+                "peak_rss_mb": 1.5
+              },
+              {
+                "mb_s": 671.0,
+                "wall_s": 6.104,
+                "user_s": 5.651,
+                "sys_s": 0.372,
+                "peak_rss_mb": 1.5
+              }
+            ]
+          },
+          "8": {
+            "cpus": 8,
+            "mb_s": 4839.1,
+            "wall_s": 0.8464,
+            "wall_min_s": 0.8072,
+            "wall_max_s": 0.9261,
+            "cpu_s": 6.704,
+            "peak_rss_mb": 9.38,
+            "runs": [
+              {
+                "mb_s": 5074.5,
+                "wall_s": 0.8072,
+                "user_s": 6.145,
+                "sys_s": 0.263,
+                "peak_rss_mb": 9.38
+              },
+              {
+                "mb_s": 4818.7,
+                "wall_s": 0.85,
+                "user_s": 6.433,
+                "sys_s": 0.311,
+                "peak_rss_mb": 9.38
+              },
+              {
+                "mb_s": 4423.1,
+                "wall_s": 0.9261,
+                "user_s": 6.878,
+                "sys_s": 0.327,
+                "peak_rss_mb": 9.38
+              },
+              {
+                "mb_s": 4839.1,
+                "wall_s": 0.8464,
+                "user_s": 6.314,
+                "sys_s": 0.39,
+                "peak_rss_mb": 9.19
+              },
+              {
+                "mb_s": 4876.6,
+                "wall_s": 0.8399,
+                "user_s": 6.375,
+                "sys_s": 0.239,
+                "peak_rss_mb": 9.38
+              }
+            ]
+          }
+        },
+        "speedup": 6.31,
+        "peak_rss_mb": 9.38
+      },
+      "notes": {},
+      "measured_at_utc": "2026-12-27T18:49:55Z",
+      "toolchain_version": "ftlc 0.4.22 (x64-linux)",
+      "git_commit": "dbdc5f97a764faee5d6e88ac55dca29ac17881e6",
+      "git_dirty": false
+    }
+  ]
+}

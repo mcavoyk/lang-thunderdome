@@ -1,0 +1,176 @@
+[challenge]
+id = "01-log-stats"
+name = "Parallel Log Statistics"
+workload = "log_stats"
+default_target = "linux-x64"
+supported_targets = ["linux-x64"]
+prepare_cmd = "python3 generator/generate.py --if-missing"
+cpus = 8
+reference_contender = "rust-llvm"
+
+[workload]
+runs = 5
+cpu_counts = [1, 8]
+test_cpu_counts = [1, 2, 3, 8]
+seed = 42
+# Every file is this many times its size in SPEC.md section 6 (1 GiB in total), because the
+# fastest contender needs under 0.25 s for 1 GiB on 8 CPUs.
+dataset_scale = 4
+dataset_sha256 = "ef1d167b761d71407fcb4c8ccd1e0f96ab225cd8930c7090339afba4a6370d83"
+report_sha256 = "d64d620aab33052a56aac9ec9e2424f4dedfad0ed22917d46af6188fe97dfa6d"
+
+# --- Contenders ---
+#
+# `clean_cmd` leaves the standard library and the hash map package built, so a clean build is
+# the contender's own code. Blood ships its standard library as source and shares each object
+# file between library and program code, so `blood-std` prebuilds what it can (19 of 47 objects
+# in 0.0.25). The store is separate, so none of the contender's own code is reused.
+#
+# Release builds target baseline x86-64, the default everywhere except Blood, whose default
+# needs AVX2. BLOOD_CPU=generic puts it on the same level.
+#
+# The rebuild edit adds a comparison no line can satisfy, so the compiler has to emit new code.
+
+[[contenders]]
+id = "go"
+name = "Go 1.27"
+language = "go"
+dir = "go"
+hash_map = "built-in map (Go 1.27.4)"
+version_cmd = "go version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "go vet ./... && go test ./..."
+
+[contenders.release]
+clean_cmd = "rm -rf bin .gocache && GOCACHE=$PWD/.gocache go build std"
+build_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -ldflags='-s -w' -o bin/log-stats ./cmd/log-stats"
+artifacts = { app = "bin/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -o bin/log-stats-dev ./cmd/log-stats"
+build_cmd = "GOCACHE=$PWD/.gocache go build -o bin/log-stats-dev ./cmd/log-stats"
+edit_file = "internal/parser/parser.go"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if len(line) == 1_000_000_000+{nonce} { return Record{}, false } // PARSER_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rust-llvm"
+name = "Rust (LLVM)"
+language = "rust"
+dir = "rust"
+hash_map = "hashbrown 0.17.2"
+version_cmd = "rustc --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "cargo test --workspace --target-dir target-llvm"
+
+[contenders.release]
+clean_cmd = "cargo build --release --target-dir target-llvm && cargo clean --release --target-dir target-llvm -p log-core -p log-stats"
+build_cmd = "cargo build --release --target-dir target-llvm"
+artifacts = { app = "target-llvm/release/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --target-dir target-llvm"
+build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --target-dir target-llvm"
+edit_file = "log-core/src/lib.rs"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if line.len() == 1_000_000_000 + {nonce} { return None; } // PARSER_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rust-forge"
+name = "Rust (Forge)"
+language = "rust"
+dir = "rust"
+hash_map = "hashbrown 0.17.2"
+version_cmd = "forge --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "FORGE_POWER=max forge test --workspace --target-dir target-forge"
+
+[contenders.release]
+clean_cmd = "FORGE_POWER=max forge build --no-store --release --target-dir target-forge && forge clean --release --target-dir target-forge -p log-core -p log-stats"
+build_cmd = "FORGE_POWER=max forge build --no-store --release --target-dir target-forge"
+artifacts = { app = "target-forge/release/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "FORGE_POWER=max forge build --target-dir target-forge"
+build_cmd = "FORGE_POWER=max forge build --target-dir target-forge"
+edit_file = "log-core/src/lib.rs"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if line.len() == 1_000_000_000 + {nonce} { return None; } // PARSER_EDIT_MARKER"
+
+
+[[contenders]]
+id = "blood"
+name = "Blood 0.0.25"
+language = "blood"
+dir = "blood"
+hash_map = "built-in std.Map (Blood 0.0.25)"
+version_cmd = "blood --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "blood check && blood test"
+
+[contenders.release]
+clean_cmd = "rm -rf bin /tmp/thunderdome-01-blood-db /tmp/thunderdome-01-blood-objs /tmp/thunderdome-01-blood-std-db && cd ../blood-std && mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-std-db build app.main.main -o bin/std"
+build_cmd = "mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-db build app.main.main -o bin/log-stats"
+artifacts = { app = "bin/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && blood check && blood build --dev app.main.main -o bin/log-stats-dev"
+check_cmd = "blood check"
+build_cmd = "blood build --dev app.main.main -o bin/log-stats-dev"
+edit_file = "parser.blood"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if s.len() == 1000000000 + {nonce} { return .None } // PARSER_EDIT_MARKER"
+
+
+[[contenders]]
+id = "cpp-filc"
+name = "C++ (Fil-C)"
+language = "cpp"
+dir = "cpp"
+hash_map = "ankerl::unordered_dense 5.5.0"
+version_cmd = "fil++ --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "make -s -j8 CXX=fil++ CXXFLAGS=-O0 OUT=bin-filc-dev test"
+
+[contenders.release]
+clean_cmd = "./fetch_deps.sh && rm -rf bin-filc"
+build_cmd = "make -s -j8 CXX=fil++ CXXFLAGS=-O3 LDFLAGS=-s OUT=bin-filc app"
+artifacts = { app = "bin-filc/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "make -s -j8 CXX=fil++ CXXFLAGS=-O0 OUT=bin-filc-dev app"
+build_cmd = "make -s -j8 CXX=fil++ CXXFLAGS=-O0 OUT=bin-filc-dev app"
+edit_file = "parser.cpp"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if (s.size() == 1'000'000'000 + {nonce}) return {}; // PARSER_EDIT_MARKER"
+
+
+[[contenders]]
+id = "cpp-ftlc"
+name = "C++ (ftlc)"
+language = "cpp"
+dir = "cpp"
+hash_map = "ankerl::unordered_dense 5.5.0"
+version_cmd = "ftlc --version"
+safe = false
+targets = ["linux-x64"]
+test_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O0 OUT=bin-ftlc-dev test"
+
+[contenders.release]
+clean_cmd = "./fetch_deps.sh && rm -rf bin-ftlc"
+build_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O3 LDFLAGS=-s OUT=bin-ftlc app"
+artifacts = { app = "bin-ftlc/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O0 OUT=bin-ftlc-dev app"
+build_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O0 OUT=bin-ftlc-dev app"
+edit_file = "parser.cpp"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if (s.size() == 1'000'000'000 + {nonce}) return {}; // PARSER_EDIT_MARKER"

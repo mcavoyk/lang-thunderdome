@@ -1,0 +1,59 @@
+/// Builds the standard library code log-stats uses, before its clean build is timed. This program
+/// is never run and must not contain any of the challenge's code. The package is also called
+/// `app` because Blood reuses more objects when the names match.
+namespace app.main
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args_bytes()
+        if args.len() == 0 { return 2 }
+        try {
+            std.sys.Stdio.write_out(read(std.path.OsPath.from_bytes(args[0]))?)?
+            0
+        } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("$kind")
+                1
+            }
+            std.Malformed { .. } => 1
+        }
+    }
+}
+
+fn read(folder: std.path.OsPath) -> std.bytes.Bytes
+    needs { std.sys.Fs, std.tasks.Tasks } fails { std.sys.IoError, std.Malformed } {
+    let out = std.bytes.Bytes.with_capacity(64)
+    out.push_str(folder.display_safe())
+    let listing = std.sys.Fs.list_lossless(folder.clone().into_bytes().to_str()?)?
+    let files: Vec<std.path.OsPath> = []
+    for entry in listing.entries { files.push(folder.join_str(entry.name)) }
+    for name in listing.invalid { files.push(folder.join(name)) }
+    for file in files {
+        if std.sys.Fs.stat_follow_os(file)?.kind != .File { continue }
+        let fd = std.sys.Fs.open_mode_os(file, std.sys.OpenHow.Read, 0)?
+        defer std.sys.Fs.close_quiet(move fd)
+        let _ = std.sys.Fs.read_at(fd, 0, 64, mut out)?
+        out.consume(std.bytes.find_byte(out, 0, out.len(), '\n'))
+    }
+
+    let next = std.sync.Atomic.new(0u64)
+    let failed = std.sync.Atomic.new(false)
+    let width = std.tasks.Tasks.width()
+    let results = std.tasks.for_n_bounded(width, width) { _ =>
+        failed.store(true, .Relaxed)
+        next.fetch_add(1, .Relaxed)
+    }
+    let counts: Map<Vec<u8>, u64> = Map.new()
+    if counts.index_of_slice_opt(out.view_of()) == .None { counts.put(out.view_of().to_vec(), results.len()) }
+    let order: Vec<u64> = Vec.with_capacity(counts.len())
+    order.push(next.load(.Relaxed))
+    let names = counts.keys_view()
+    order.sort_by { (a: u64, b: u64) -> std.Ordering =>
+        std.bytes.cmp(names[a], names[b])
+    }
+    out.clear()
+    out.push_bytes(names[0])
+    for i in order { out.push_u64(i) }
+    out.push_byte('\n')
+    out
+}

@@ -1,0 +1,211 @@
+/// Checks and decodes one log line. No I/O and no allocation.
+namespace app.parser
+
+const MAX_SERVICE: u64 = 32
+const MAX_PATH: u64 = 128
+const MAX_SEGMENTS: u64 = 8
+/// Enough for a 32-byte service, a 6-byte method, two tabs and a 128-byte path whose 8
+/// segments may each grow by 2 bytes (":id").
+const MAX_KEY: u64 = 184
+
+/// "service\tmethod\troute". Tab sorts before every byte allowed in the three parts, so
+/// comparing whole keys compares service, method, then route.
+pub struct Key {
+    buf: [u8; 184]
+    len: u64
+}
+
+pub fn Key.new() -> Key { Key { buf: [0u8; 184], len: 0 } }
+
+@inline
+pub fn Key.view_of(k: Key) -> [u8] { k.buf[0..k.len] }
+
+@derive(Copy, Eq, Show)
+pub enum Level { Debug, Info, Warn, Error }
+
+@derive(Copy, Eq, Show)
+pub struct Record {
+    /// The timestamp's 17 digits, so later times are larger.
+    time: u64
+    level: Level
+    status: u32
+    latency: u32
+    size: u32
+}
+
+const SERVICE: u8 = 1 // a-z 0-9 -
+const PATH: u8 = 2 // A-Z a-z 0-9 . _ -
+
+fn classes() -> [u8; 256] {
+    let table = [0u8; 256]
+    for c in 0u64..256 {
+        let b = c.to_u8()
+        let lower = b >= 'a' && b <= 'z'
+        let upper = b >= 'A' && b <= 'Z'
+        if lower || is_digit(b) || b == '-' {
+            table[c] = 3
+        } else if upper || b == '.' || b == '_' {
+            table[c] = 2
+        }
+    }
+    table
+}
+
+const CLASSES: [u8; 256] = classes()
+
+@inline
+fn is_digit(b: u8) -> bool { b >= '0' && b <= '9' }
+
+/// The value of the two digits at `at`, or 100 if they aren't digits.
+@inline
+fn two_digits(s: [u8], at: u64) -> u64 {
+    let a = s[at]
+    let b = s[at + 1]
+    if is_digit(a) && is_digit(b) { (a - '0').to_u64() * 10 + (b - '0').to_u64() } else { 100 }
+}
+
+@inline
+fn has(s: [u8], at: u64, text: [u8]) -> bool {
+    s.len() - at >= text.len() && s[at..at + text.len()] == text
+}
+
+/// Reads "YYYY-MM-DDTHH:MM:SS.mmmZ" and the space after it, 25 bytes.
+@inline
+fn parse_time(s: [u8]) -> Option<u64> {
+    if s.len() < 25 { return .None }
+    if s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' || s[16] != ':' || s[19] != '.'
+        || s[23] != 'Z' || s[24] != ' ' || !is_digit(s[22]) { return .None }
+    let y1 = two_digits(s, 0)
+    let y2 = two_digits(s, 2)
+    let month = two_digits(s, 5)
+    let day = two_digits(s, 8)
+    let hour = two_digits(s, 11)
+    let minute = two_digits(s, 14)
+    let second = two_digits(s, 17)
+    let milli = two_digits(s, 20)
+    if y1 > 99 || y2 > 99 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23
+        || minute > 59 || second > 59 || milli > 99 { return .None }
+    let date = (y1 * 100 + y2) * 10000 + month * 100 + day
+    let clock = (hour * 10000 + minute * 100 + second) * 1000 + milli * 10 + (s[22] - '0').to_u64()
+    .Some(date * 1000000000 + clock)
+}
+
+/// Reads a level and the space after it.
+@inline
+fn parse_level(s: [u8], mut at: u64) -> Option<Level> {
+    if has(s, at, b"INFO ") { at += 5; return .Some(.Info) }
+    if has(s, at, b"WARN ") { at += 5; return .Some(.Warn) }
+    if has(s, at, b"DEBUG ") { at += 6; return .Some(.Debug) }
+    if has(s, at, b"ERROR ") { at += 6; return .Some(.Error) }
+    .None
+}
+
+@inline
+fn parse_service(s: [u8], mut at: u64, mut key: Key) -> bool {
+    if at == s.len() || s[at] < 'a' || s[at] > 'z' { return false }
+    let start = at
+    let end = std.num.min(s.len(), start + MAX_SERVICE + 1) // the space after the service must be in here
+    let i = start
+    while i < end && (CLASSES[s[i].to_u64()] & SERVICE) != 0 {
+        key.buf[i - start] = s[i]
+        i += 1
+    }
+    if i == end || s[i] != ' ' { return false }
+    key.buf[i - start] = '\t'
+    key.len = i - start + 1
+    at = i + 1
+    true
+}
+
+/// Appends `name`, which ends in a space, to the key with a tab instead of the space.
+@inline
+fn take_method(s: [u8], mut at: u64, mut key: Key, name: [u8]) -> bool {
+    if !has(s, at, name) { return false }
+    for i in 0..name.len() - 1 { key.buf[key.len + i] = name[i] }
+    key.len += name.len()
+    key.buf[key.len - 1] = '\t'
+    at += name.len()
+    true
+}
+
+@inline
+fn parse_method(s: [u8], mut at: u64, mut key: Key) -> bool {
+    take_method(s, mut at, mut key, b"GET ") || take_method(s, mut at, mut key, b"POST ")
+        || take_method(s, mut at, mut key, b"PUT ") || take_method(s, mut at, mut key, b"PATCH ")
+        || take_method(s, mut at, mut key, b"DELETE ")
+}
+
+/// Checks the path and writes it to `key` with number segments as ":id".
+@inline
+fn parse_route(s: [u8], mut at: u64, mut key: Key) -> bool {
+    let end = std.num.min(s.len(), at + MAX_PATH + 1) // the space after the path must be in here
+    let i = at
+    let n = key.len
+    for _ in 0..MAX_SEGMENTS {
+        if i == end || s[i] != '/' { return false }
+        key.buf[n] = '/'
+        i += 1
+        n += 1
+        let start = n
+        let digits = true
+        while i < end && (CLASSES[s[i].to_u64()] & PATH) != 0 {
+            let b = s[i]
+            digits = digits && is_digit(b)
+            key.buf[n] = b
+            i += 1
+            n += 1
+        }
+        if n == start || i == end { return false }
+        if digits {
+            key.buf[start] = ':'
+            key.buf[start + 1] = 'i'
+            key.buf[start + 2] = 'd'
+            n = start + 3
+        }
+        if s[i] == ' ' {
+            key.len = n
+            at = i + 1
+            return true
+        }
+    }
+    false
+}
+
+/// Reads 1 to 9 digits with no leading zero, except "0" itself. A tenth digit is left in the
+/// rest, where no unit can match it.
+@inline
+fn parse_number(s: [u8], mut at: u64) -> Option<u32> {
+    let start = at
+    let end = std.num.min(s.len(), start + 9)
+    let i = start
+    let value: u32 = 0
+    while i < end && is_digit(s[i]) {
+        value = value * 10 + (s[i] - '0').to_u32()
+        i += 1
+    }
+    if i == start || (s[start] == '0' && i - start > 1) { return .None }
+    at = i
+    .Some(value)
+}
+
+/// Reads one line, without its newline. Returns `.None` if it is malformed; otherwise `key`
+/// holds the line's group.
+pub fn parse_line(s: [u8], mut key: Key) -> Option<Record> {
+    // PARSER_EDIT_MARKER
+    let .Some(time) = parse_time(s) else { return .None }
+    let at: u64 = 25
+    let .Some(level) = parse_level(s, mut at) else { return .None }
+    if !parse_service(s, mut at, mut key) { return .None }
+    if !parse_method(s, mut at, mut key) { return .None }
+    if !parse_route(s, mut at, mut key) { return .None }
+    if s.len() - at < 4 || s[at] < '1' || s[at] > '5' || !is_digit(s[at + 1]) || !is_digit(s[at + 2])
+        || s[at + 3] != ' ' { return .None }
+    let status = (s[at] - '0').to_u32() * 100 + two_digits(s, at + 1).to_u32()
+    at += 4
+    let .Some(latency) = parse_number(s, mut at) else { return .None }
+    if !has(s, at, b"us ") { return .None }
+    at += 3
+    let .Some(size) = parse_number(s, mut at) else { return .None }
+    if s.len() - at != 1 || s[at] != 'b' { return .None }
+    .Some(Record { time, level, status, latency, size })
+}
