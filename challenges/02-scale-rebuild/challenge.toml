@@ -280,10 +280,11 @@ version_cmd = "echo rattle sha256:$(sha256sum $(command -v rattle) | cut -c1-12)
 safe = true
 targets = ["linux-x64"]
 
-# Not stripped: the theorem is about this exact file.
+# Measures a stripped copy, like every other row. The proof is about the exact file that Bazel
+# built, which stays as it is.
 [contenders.release]
 clean_cmd = "./rattle-prove.sh clean && rm -rf bin-proved"
-build_cmd = "./rattle-prove.sh release && install -D target-proved/bin/app/scale_app_release bin-proved/scale-app"
+build_cmd = "./rattle-prove.sh release && mkdir -p bin-proved && strip -o bin-proved/scale-app target-proved/bin/app/scale_app_release"
 artifacts = { app = "bin-proved/scale-app" }
 
 [contenders.scale_dev]

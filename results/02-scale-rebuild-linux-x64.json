@@ -431,8 +431,8 @@
       "artifacts": {
         "app": {
           "path": "challenges/02-scale-rebuild/generated/rattle/bin-proved/scale-app",
-          "bytes": 2264384,
-          "mb": 2.16
+          "bytes": 1898984,
+          "mb": 1.81
         }
       },
       "dev": null,

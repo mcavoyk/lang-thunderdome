@@ -13,6 +13,6 @@
 | **C++ (Fil-C)** | yes | 26.18 MB | 38.52 s | 14.83 s | 1,059 ms | 1,019 ms | 730 ms | 14,858 ms | 1,068 ms | 2026-12-27 16:49 |
 | **C++ (ftlc)** | no* | 2.20 MB | 0.69 s | 0.53 s | 316 ms | 322 ms | 301 ms | 476 ms | 300 ms | 2026-12-27 16:49 |
 | **Rattle (unproved, session)** | no* | 1.81 MB | 0.72 s | 0.51 s | 1.6 ms | 1.6 ms | 0.8 ms | 26 ms | 128 ms | 2026-12-28 01:39 |
-| **Rattle (proved)** | yes | 2.16 MB | 180.46 s | 185.79 s | 22,604 ms | 21,066 ms | 12,847 ms | 177,057 ms | 28,130 ms | 2026-12-28 01:19 |
+| **Rattle (proved)** | yes | 1.81 MB | 180.46 s | 185.79 s | 22,604 ms | 21,066 ms | 12,847 ms | 177,057 ms | 28,130 ms | 2026-12-28 01:19 |
 
 *`*` `Safe: no*` marks unsafe reference ceilings (e.g. C++20) excluded from the memory-safety rubric.*
