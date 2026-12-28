@@ -1,0 +1,12 @@
+[package]
+name = "shop-server"
+version = "0.1.0"
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+grpc = { path = "../grpc" }
+shop-core = { path = "../../rust/shop-core" }
+
+[lints]
+workspace = true

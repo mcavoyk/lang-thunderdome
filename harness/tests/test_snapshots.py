@@ -164,7 +164,7 @@ class Workflow(unittest.TestCase):
         self.bench("--only", "blood")
         self.assertEqual([c["id"] for c in self.pending()["contenders"]], ["go", "rust-llvm", "blood"])
         rows = self.rows()
-        legacy = {"measured_at_utc": OLD, "toolchain_version": None, "git_commit": None, "git_dirty": None}
+        legacy = {"measured_at_utc": OLD, "toolchain_version": None, "git_commit": None, "git_dirty": None, "run_count": 3}
         for cid in ("go", "rust-llvm"):
             self.assertEqual(rows[cid], {**record(cid), **legacy})
         self.assertEqual(rows["blood"]["runtime"]["leaf_ms"], 200)
@@ -234,7 +234,6 @@ class Workflow(unittest.TestCase):
             "CPU count": lambda s: s["host"].update(cpus=24),
             "host system": lambda s: s["host"].update(system="Plan9"),
             "host machine": lambda s: s["host"].update(machine="pdp11"),
-            "run count": lambda s: s.update(runs=5),
             "workload driver": lambda s: s["challenge"].update(workload="log_stats"),
             "workload.expected_checksum": lambda s: s["workload"].update(expected_checksum=8),
             "workload.modules": lambda s: s["workload"].update(modules=256),
@@ -247,6 +246,20 @@ class Workflow(unittest.TestCase):
                 change(snap)
                 path.write_text(json.dumps(snap))
                 self.assert_refused(f"not comparable(.|\n)*{what}: .* -> (.|\n)*full run")
+
+    def test_states_the_run_count_of_each_row(self) -> None:
+        self.publish()
+        path = self.results / f"{NAME}.json"
+        snap = json.loads(path.read_text())
+        snap["runs"] = snap["workload"]["runs"] = 5
+        path.write_text(json.dumps(snap))
+        self.bench("--only", "blood")
+        self.bench("--only", "blood")  # merges into the pending candidate this time
+        text = (self.results / ".pending" / f"{NAME}.md").read_text()
+        self.assertIn("median of `3`; of `5` for go, rust-llvm\n", text)
+        snapshots.accept(self.results, NAME)
+        counts = {c["id"]: c["run_count"] for c in snapshots.load(path)["contenders"]}
+        self.assertEqual(counts, {"go": 5, "rust-llvm": 5, "blood": 3})
 
     def test_cpus_flag_overrides_manifest_and_is_checked(self) -> None:
         self.publish()

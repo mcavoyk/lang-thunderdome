@@ -31,7 +31,24 @@ def normalize(snapshot: dict[str, Any]) -> dict[str, Any]:
         record.setdefault("measured_at_utc", snapshot["timestamp_utc"])
         for key in METADATA_KEYS:
             record.setdefault(key, None)
+    return add_run_counts(snapshot)
+
+
+def add_run_counts(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Note in each row how many runs it is the median of, as a merge can combine different counts."""
+    for record in snapshot["contenders"]:
+        record.setdefault("run_count", snapshot["runs"])
     return snapshot
+
+
+def _run_counts(snapshot: dict[str, Any]) -> str:
+    text = f"median of `{snapshot['runs']}`"
+    others: dict[int, list[str]] = {}
+    for record in snapshot["contenders"]:
+        count = record.get("run_count", snapshot["runs"])
+        if count != snapshot["runs"] and not record.get("failed"):
+            others.setdefault(count, []).append(record["name"])
+    return "; ".join([text, *(f"of `{count}` for {', '.join(names)}" for count, names in others.items())])
 
 
 def load(path: Path) -> dict[str, Any] | None:
@@ -67,7 +84,7 @@ def render_markdown(snapshot: dict[str, Any]) -> str:
         f"- **Target:** `{snapshot['target']}` (host: `{snapshot['host']['target']}`, {snapshot['host']['cpus']} CPUs)",
         f"- **Timestamp (UTC):** `{snapshot['timestamp_utc']}`"
         + (" *(latest run; rows were measured at different times, see the last column)*" if mixed else ""),
-        f"- **Runtime runs:** median of `{snapshot['runs']}`"
+        f"- **Runtime runs:** {_run_counts(snapshot)}"
         + (" *(cross-compile mode: runtime skipped)*" if snapshot.get("cross_compiled") else ""),
         "",
         "| " + " | ".join(headers) + " |",
@@ -125,15 +142,16 @@ def _flatten(value: Any, prefix: str) -> dict[str, Any]:
 
 
 def _comparable_settings(snapshot: dict[str, Any]) -> dict[str, Any]:
+    """Not the run count: medians of 3 and of 5 runs are comparable, and each row records its own."""
+    workload = {k: v for k, v in snapshot.get("workload", {}).items() if k != "runs"}
     host = snapshot["host"]
     return {
         "target": snapshot["target"],
         "CPU count": host.get("cpus"),
         "host system": host.get("system"),
         "host machine": host.get("machine"),
-        "run count": snapshot.get("runs"),
         "workload driver": snapshot["challenge"].get("workload"),
-        **_flatten(snapshot.get("workload", {}), "workload"),
+        **_flatten(workload, "workload"),
     }
 
 
@@ -197,8 +215,8 @@ def merge(
     `reference_id` names a row in `fresh` that was measured only to check drift:
     it is recorded under `drift` and the base row is kept.
     """
-    base_rows = {c["id"]: c for c in base["contenders"]}
-    new_rows = {c["id"]: c for c in fresh["contenders"]}
+    base_rows = {c["id"]: c for c in add_run_counts(base)["contenders"]}
+    new_rows = {c["id"]: c for c in add_run_counts(fresh)["contenders"]}
     drift = list(base.get("drift", []))
     if reference_id in new_rows:
         measured = new_rows.pop(reference_id)
