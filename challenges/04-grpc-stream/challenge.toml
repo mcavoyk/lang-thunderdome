@@ -130,6 +130,32 @@ edit_marker = "// CORE_EDIT_MARKER"
 edit_replacement = "if warehouse == 1_000_000_000 + {nonce} { return Err(Error::NotFound); } // CORE_EDIT_MARKER"
 
 
+# The same rules and core as rust-llvm, on faster but less common libraries (see SPEC.md).
+
+[[contenders]]
+id = "rust-tuned"
+name = "Rust, tuned (LLVM)"
+language = "rust"
+dir = "rust-tuned"
+notes = { library = "connectrpc 0.10.0, buffa 0.9.2, hyper 1.13.1, mimalloc 0.1.52" }
+version_cmd = "rustc --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "cargo test --locked --workspace --target-dir target-llvm"
+
+[contenders.release]
+clean_cmd = "cargo build --locked --release --target-dir target-llvm && cargo clean --release --target-dir target-llvm -p shop-core -p shop-proto -p shop-server"
+build_cmd = "cargo build --locked --release --target-dir target-llvm"
+artifacts = { app = "target-llvm/release/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --locked --target-dir target-llvm"
+build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --locked --target-dir target-llvm"
+edit_file = "../rust/shop-core/src/lib.rs"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if warehouse == 1_000_000_000 + {nonce} { return Err(Error::NotFound); } // CORE_EDIT_MARKER"
+
+
 [[contenders]]
 id = "blood"
 name = "Blood 0.0.25"

@@ -22,6 +22,17 @@ PATH=$tools:$PATH protoc -I proto \
 PROTOC=$tools/protoc CARGO_TARGET_DIR=$tools/target cargo run --quiet --locked --manifest-path generator/rust-codegen/Cargo.toml -- \
   proto/shop.proto rust/shop-proto/src/generated
 
+# buffa's generator must match the buffa version in rust-tuned/Cargo.lock.
+cargo install --quiet --locked --root "$tools" --target-dir "$tools/target" protoc-gen-buffa@0.9.2
+cargo install --quiet --locked --root "$tools" --target-dir "$tools/target" connectrpc-codegen@0.10.0
+mkdir "$tools/connect-out"
+PATH=$tools/bin:$PATH "$tools/protoc" -I proto \
+  --buffa_out=rust-tuned/shop-proto/src/generated --buffa_opt=views=true \
+  --connect-rust_out="$tools/connect-out" --connect-rust_opt=buffa_module=crate::proto \
+  shop.proto
+# Both generators write an arena.shop.v1.mod.rs. The library includes the service file itself.
+cp "$tools/connect-out/shop.__connect.rs" rust-tuned/shop-proto/src/generated/
+
 # protoc must match the protobuf library that cpp/fetch_deps.sh fetches.
 curl -fsSL -o "$tools/protoc.zip" \
   https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protoc-21.12-linux-x86_64.zip
