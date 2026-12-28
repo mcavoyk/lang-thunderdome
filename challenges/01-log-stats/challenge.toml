@@ -26,8 +26,8 @@ report_sha256 = "d64d620aab33052a56aac9ec9e2424f4dedfad0ed22917d46af6188fe97dfa6
 # file between library and program code, so `blood-std` prebuilds what it can (19 of 47 objects
 # in 0.0.25). The store is separate, so none of the contender's own code is reused.
 #
-# Release builds target baseline x86-64, the default everywhere except Blood, whose default
-# needs AVX2. BLOOD_CPU=generic puts it on the same level.
+# Release builds target x86-64-v3 (AVX2, BMI2) everywhere. Rattle has no option for less, and it is
+# the default of Blood and ftlc; the others are told to use it. Dev builds keep each toolchain's default.
 #
 # The rebuild edit adds a comparison no line can satisfy, so the compiler has to emit new code.
 
@@ -43,8 +43,8 @@ targets = ["linux-x64"]
 test_cmd = "go vet ./... && go test ./..."
 
 [contenders.release]
-clean_cmd = "rm -rf bin .gocache && GOCACHE=$PWD/.gocache go build std"
-build_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -ldflags='-s -w' -o bin/log-stats ./cmd/log-stats"
+clean_cmd = "rm -rf bin .gocache && GOAMD64=v3 GOCACHE=$PWD/.gocache go build std"
+build_cmd = "mkdir -p bin && GOAMD64=v3 GOCACHE=$PWD/.gocache go build -ldflags='-s -w' -o bin/log-stats ./cmd/log-stats"
 artifacts = { app = "bin/log-stats" }
 
 [contenders.dev]
@@ -67,8 +67,8 @@ targets = ["linux-x64"]
 test_cmd = "cargo test --workspace --target-dir target-llvm"
 
 [contenders.release]
-clean_cmd = "cargo build --release --target-dir target-llvm && cargo clean --release --target-dir target-llvm -p log-core -p log-stats"
-build_cmd = "cargo build --release --target-dir target-llvm"
+clean_cmd = "RUSTFLAGS='-C target-cpu=x86-64-v3' cargo build --release --target-dir target-llvm && cargo clean --release --target-dir target-llvm -p log-core -p log-stats"
+build_cmd = "RUSTFLAGS='-C target-cpu=x86-64-v3' cargo build --release --target-dir target-llvm"
 artifacts = { app = "target-llvm/release/log-stats" }
 
 [contenders.dev]
@@ -91,8 +91,8 @@ targets = ["linux-x64"]
 test_cmd = "FORGE_POWER=max forge test --workspace --target-dir target-forge"
 
 [contenders.release]
-clean_cmd = "FORGE_POWER=max forge build --no-store --release --target-dir target-forge && forge clean --release --target-dir target-forge -p log-core -p log-stats"
-build_cmd = "FORGE_POWER=max forge build --no-store --release --target-dir target-forge"
+clean_cmd = "RUSTFLAGS='-C target-cpu=x86-64-v3' FORGE_POWER=max forge build --no-store --release --target-dir target-forge && forge clean --release --target-dir target-forge -p log-core -p log-stats"
+build_cmd = "RUSTFLAGS='-C target-cpu=x86-64-v3' FORGE_POWER=max forge build --no-store --release --target-dir target-forge"
 artifacts = { app = "target-forge/release/log-stats" }
 
 [contenders.dev]
@@ -115,8 +115,8 @@ targets = ["linux-x64"]
 test_cmd = "blood check && blood test"
 
 [contenders.release]
-clean_cmd = "rm -rf bin /tmp/thunderdome-01-blood-db /tmp/thunderdome-01-blood-objs /tmp/thunderdome-01-blood-std-db && cd ../blood-std && mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-std-db build app.main.main -o bin/std"
-build_cmd = "mkdir -p bin && BLOOD_CPU=generic BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-db build app.main.main -o bin/log-stats"
+clean_cmd = "rm -rf bin /tmp/thunderdome-01-blood-db /tmp/thunderdome-01-blood-objs /tmp/thunderdome-01-blood-std-db && cd ../blood-std && mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-std-db build app.main.main -o bin/std"
+build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-01-blood-objs blood --db /tmp/thunderdome-01-blood-db build app.main.main -o bin/log-stats"
 artifacts = { app = "bin/log-stats" }
 
 [contenders.dev]
@@ -141,7 +141,7 @@ test_cmd = "make -s -j8 CXX=fil++ CXXFLAGS=-O0 OUT=bin-filc-dev test"
 
 [contenders.release]
 clean_cmd = "./fetch_deps.sh && rm -rf bin-filc"
-build_cmd = "make -s -j8 CXX=fil++ CXXFLAGS=-O3 LDFLAGS=-s OUT=bin-filc app"
+build_cmd = "make -s -j8 CXX=fil++ CXXFLAGS='-O3 -march=x86-64-v3' LDFLAGS=-s OUT=bin-filc app"
 artifacts = { app = "bin-filc/log-stats" }
 
 [contenders.dev]
@@ -165,7 +165,7 @@ test_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O0 OUT=bin-ftlc-dev test"
 
 [contenders.release]
 clean_cmd = "./fetch_deps.sh && rm -rf bin-ftlc"
-build_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O3 LDFLAGS=-s OUT=bin-ftlc app"
+build_cmd = "make -s -j8 CXX=ftlc CXXFLAGS='-O3 -march=x86-64-v3' LDFLAGS=-s OUT=bin-ftlc app"
 artifacts = { app = "bin-ftlc/log-stats" }
 
 [contenders.dev]
@@ -174,3 +174,26 @@ build_cmd = "make -s -j8 CXX=ftlc CXXFLAGS=-O0 OUT=bin-ftlc-dev app"
 edit_file = "parser.cpp"
 edit_marker = "// PARSER_EDIT_MARKER"
 edit_replacement = "if (s.size() == 1'000'000'000 + {nonce}) return {}; // PARSER_EDIT_MARKER"
+
+[[contenders]]
+id = "rattle"
+name = "Rattle (unproved)"
+language = "rattle"
+dir = "rattle"
+hash_map = "std HashMap (Rattle)"
+version_cmd = "echo rattle sha256:$(sha256sum $(command -v rattle) | cut -c1-12)"
+safe = false
+targets = ["linux-x64"]
+test_cmd = "make -s -j$(nproc) lib && make -s -j$(nproc) tests"
+
+[contenders.release]
+clean_cmd = "make -s -j$(nproc) lib && rm -rf bin-release && mkdir bin-release"
+build_cmd = "mkdir -p bin-release && ./build.sh -O3 --output bin-release/log-stats && strip bin-release/log-stats"
+artifacts = { app = "bin-release/log-stats" }
+
+[contenders.dev]
+warmup_cmd = "make -s -j$(nproc) lib && mkdir -p bin-dev && ./build.sh --output bin-dev/log-stats"
+build_cmd = "./build.sh --output bin-dev/log-stats"
+edit_file = "log-core/src/lib.rs"
+edit_marker = "// PARSER_EDIT_MARKER"
+edit_replacement = "if line.len() == 1_000_000_000 + {nonce} { return None; } // PARSER_EDIT_MARKER"

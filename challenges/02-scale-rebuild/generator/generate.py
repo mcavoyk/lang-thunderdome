@@ -738,6 +738,241 @@ workspace = true
 
 
 # ---------------------------------------------------------------------------
+# Rattle emitter
+# ---------------------------------------------------------------------------
+
+# The standard library's crates, each with the ones it uses.
+RATTLE_LIBRARY = {
+    "core": [],
+    "os": ["core"],
+    "access": ["core", "os"],
+    "heap": ["core", "access", "os"],
+    "global": ["core"],
+    "alloc": ["core", "global"],
+    "std": ["core", "access", "alloc", "global", "heap", "os"],
+}
+
+RATTLE_MAKE_HEADER = """# Generated. Drives Rattle's per-crate steps, as its Bazel rules do, without proofs.
+# An interface or export is only replaced when its bytes change, so an edit stops where it stops mattering.
+MAKEFLAGS += -r
+RATTLE_HOME ?= $(HOME)/dev/github.com/anthropics/rattle/rattle
+RATTLE := rattle
+LC := --library-crates @LIBRARY_NAMES@
+LIB := target-lib
+OBJ := target-dev
+keep = if cmp -s $(@D)/new/$(1) $(@D)/$(1); then rm $(@D)/new/$(1); else mv $(@D)/new/$(1) $(@D)/$(1); fi
+
+.DELETE_ON_ERROR:
+.PHONY: all lib tests leaf-test
+
+all: $(OBJ)/scale-app
+"""
+
+RATTLE_BAZEL_VERSION = "9.3.1"
+
+RATTLE_PROVE_SCRIPT = """#!/bin/bash
+# Generated. Builds the program with its proofs, using Rattle's Bazel rules.
+#   clean      restart Bazel, prove the standard library, and delete what was built of the program
+#   dev        build target-proved/bin/app/scale_app
+#   release    build target-proved/bin/app/scale_app_release, at -O3
+#   leaf-test  prove and run the last crate's unit tests
+set -euo pipefail
+cd "$(dirname "$0")"
+home=${RATTLE_HOME:-$HOME/dev/github.com/anthropics/rattle/rattle}
+
+# A folder that the generator keeps holds the links to Bazel's outputs.
+mkdir -p target-proved
+run() {
+  bazel "$1" --override_module=rattle="$home" --symlink_prefix=target-proved/ --noshow_progress \\
+    --incompatible_strict_action_env --sandbox_default_allow_network=false "${@:2}"
+}
+
+case $1 in
+  clean)
+    # A running server would keep the CPU limit that it was started with.
+    bazel shutdown
+    run build @rattle//library/std @rattle//bazel:checked_logic @rattle//bazel:checked_linux_logic
+    for package in @PACKAGES@; do
+      built=target-proved/bin/$package
+      if [ -e "$built" ]; then chmod -R u+w "$built"; rm -rf "$built"; fi
+    done
+    ;;
+  dev) run build //app:scale_app ;;
+  release) run build //app:scale_app_release ;;
+  leaf-test) run test --test_output=errors @LEAF_TEST@ ;;
+  *) echo "usage: $0 clean|dev|release|leaf-test" >&2; exit 2 ;;
+esac
+"""
+
+
+def emit_rattle(out_dir: Path, num_modules: int, num_funcs: int, num_crates: int) -> None:
+    """The Rust sources, which Rattle reads as they are, with its own build files."""
+    emit_rust(out_dir, num_modules, num_funcs, num_crates)
+    # Rattle's `core` has no `Debug`, which the derives need, so every crate uses `std`.
+    for lib in out_dir.glob("*/src/lib.rs"):
+        lib.write_text(lib.read_text(encoding="utf-8").replace("#![no_std]\n", ""), encoding="utf-8")
+
+    roots = {"core_types": "core-types/src/lib.rs"}
+    deps = {**RATTLE_LIBRARY, "core_types": ["core", "std"]}
+    domains = sorted(out_dir.glob("domain-*"))
+    for domain in domains:
+        manifest = (domain / "Cargo.toml").read_text(encoding="utf-8")
+        used = [line.split(" ")[0].replace("-", "_") for line in manifest.splitlines() if line.startswith("domain-")]
+        name = domain.name.replace("-", "_")
+        roots[name] = f"{domain.name}/src/lib.rs"
+        deps[name] = ["core_types", *used, "core", "std"]
+    deps["scale_app"] = [*roots, "core", "std"]
+    roots["scale_app"] = "app/src/main.rs"
+    for manifest_file in out_dir.glob("**/Cargo.toml"):
+        manifest_file.unlink()
+
+    def below(crate: str) -> list[str]:
+        found: list[str] = []
+
+        def visit(name: str) -> None:
+            for dep in deps[name]:
+                if dep not in found:
+                    visit(dep)
+                    found.append(dep)
+
+        visit(crate)
+        return found
+
+    def built(crate: str, extension: str) -> str:
+        return f"$({'LIB' if crate in RATTLE_LIBRARY else 'OBJ'})/{crate}.{extension}"
+
+    lines = [RATTLE_MAKE_HEADER.replace("@LIBRARY_NAMES@", ",".join(RATTLE_LIBRARY))]
+
+    def crate_rules(crate: str, root: str, sources: str, folder: str, flags: str = "") -> None:
+        base = f"{folder}/{crate}"
+        inputs = " ".join(built(d, e) for d in deps[crate] for e in ("rti", "rtc"))
+        uses = " ".join(f"--interface {built(d, 'rti')} --codegen-interface {built(d, 'rtc')}" for d in deps[crate])
+        for step, first, second, option in (
+            ("interface", "rti", "rtc", "--codegen-output"),
+            ("bodies", "rtb", "rtg", "--export-output"),
+        ):
+            lines.append(
+                f"{base}.{step}: {sources} {inputs}\n"
+                "\t@mkdir -p $(@D)/new\n"
+                f"\t$(RATTLE) {step} --crate-name {crate} $(LC){flags} --output $(@D)/new/{crate}.{first} "
+                f"{option} $(@D)/new/{crate}.{second} {uses} {root}\n"
+                f"\t@$(call keep,{crate}.{first}); $(call keep,{crate}.{second}); touch $@\n"
+                f"{base}.{first} {base}.{second}: {base}.{step} ;\n"
+            )
+        # The library is built for release, as Rattle's own rules do, and other crates for a dev build.
+        in_library = crate in RATTLE_LIBRARY
+        others = " ".join(built(d, "rtb" if in_library else "rtg") for d in below(crate))
+        level = " -O3" if in_library else ""
+        lines.append(
+            f"{base}.rts: {base}.rtb {others}\n"
+            f"\t$(RATTLE) object --crate-name {crate} $(LC){level} --output $@ $< {others}\n"
+        )
+
+    for crate in RATTLE_LIBRARY:
+        crate_rules(crate, f"$(RATTLE_HOME)/library/{crate}/src/lib.rt", "", "$(LIB)")
+    library = " ".join(built(c, e) for c in RATTLE_LIBRARY for e in ("rti", "rtc", "rtb", "rtg", "rts"))
+    lines.append(f"lib: {library}\n")
+
+    for crate, root in roots.items():
+        crate_rules(crate, root, f"$(wildcard {root.rsplit('/', 1)[0]}/*.rs)", "$(OBJ)")
+    objects = " ".join(built(c, "rts") for c in [*below("scale_app"), "scale_app"])
+    lines.append(
+        f"$(OBJ)/scale-app: {objects}\n\t$(RATTLE) link --unproved --crate-name scale_app --output $@ {objects}\n"
+    )
+
+    # Unit tests. A crate built with --tests goes in a folder of its own, with Rattle's own harness and runner.
+    harness = "$(RATTLE_HOME)/bazel/harness/plain.rt"
+    for crate in [c for c in roots if c.startswith("domain_")]:
+        folder = f"$(OBJ)/tests/{crate}"
+        crate_rules(crate, roots[crate], f"$(wildcard {roots[crate].rsplit('/', 1)[0]}/*.rs)", folder, " --tests")
+        inputs = " ".join(built(d, e) for d in deps[crate] for e in ("rti", "rtc"))
+        uses = " ".join(f"--interface {built(d, 'rti')} --codegen-interface {built(d, 'rtc')}" for d in deps[crate])
+        std_uses = " ".join(
+            f"--interface {b}.rti --codegen-interface {b}.rtc" for b in (f"{folder}/{crate}", "$(LIB)/core", "$(LIB)/std")
+        )
+        exports = " ".join([*(built(d, "rtg") for d in below(crate)), f"{folder}/{crate}.rtg"])
+        test_objects = " ".join([*(built(d, "rts") for d in below(crate)), f"{folder}/{crate}.rts", f"{folder}/harness.rts"])
+        lines.append(
+            f"{folder}/{crate}.test-list: $(wildcard {roots[crate].rsplit('/', 1)[0]}/*.rs) {inputs}\n"
+            "\t@mkdir -p $(@D)\n"
+            f"\t$(RATTLE) test-list --crate-name {crate} $(LC) --tests --output $@ {uses} {roots[crate]}\n"
+            f"{folder}/harness.rtb: {folder}/{crate}.rti {folder}/{crate}.rtc $(LIB)/std.rti\n"
+            f"\t$(RATTLE) bodies --crate-name harness $(LC) --output $@ --export-output {folder}/harness.rtg {std_uses} {harness}\n"
+            f"{folder}/harness.rts: {folder}/harness.rtb {exports}\n"
+            f"\t$(RATTLE) object --crate-name harness $(LC) --output $@ $< {exports}\n"
+            f"{folder}/harness: {test_objects}\n"
+            f"\t$(RATTLE) link --unproved --crate-name harness --output $@ {test_objects}\n"
+            f"tests: test-{crate}\n"
+            f".PHONY: test-{crate}\n"
+            f"test-{crate}: {folder}/harness {folder}/{crate}.test-list\n"
+            f"\tbash $(RATTLE_HOME)/bazel/run_tests.sh {folder}/harness {folder}/harness {folder}/{crate}.test-list\n"
+        )
+    leaf_crate, leaf_test = f"domain_{num_crates - 1:02d}", f"mod_{num_modules - 1:03d}"
+    folder = f"$(OBJ)/tests/{leaf_crate}"
+    lines.append(
+        f"leaf-test: {folder}/harness {folder}/{leaf_crate}.test-list\n"
+        f"\tgrep {leaf_test} {folder}/{leaf_crate}.test-list > {folder}/leaf.test-list\n"
+        f"\tbash $(RATTLE_HOME)/bazel/run_tests.sh {folder}/harness {folder}/harness {folder}/leaf.test-list\n"
+    )
+    (out_dir / "Makefile").write_text("\n".join(lines), encoding="utf-8")
+
+    def crate_word(crate: str, root: str) -> str:
+        return f'"{crate}={",".join([root, *deps[crate]])}"'
+
+    words = [crate_word(c, f"target-lib/{c}.rti") for c in RATTLE_LIBRARY]
+    words += [crate_word(c, root) for c, root in roots.items()]
+    script = out_dir / "rattle-build.sh"
+    script.write_text(
+        "#!/bin/sh\n"
+        "# Generated. Builds the whole program in one command: ./rattle-build.sh --output FILE [OPTION]...\n"
+        "# `make lib` has to have built the standard library.\n"
+        f'exec rattle build --unproved --crate-name scale_app --library-crates {",".join(RATTLE_LIBRARY)} "$@" \\\n    '
+        + " \\\n    ".join(words)
+        + "\n",
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+    emit_rattle_proofs(out_dir, roots, deps, leaf_crate)
+
+
+def emit_rattle_proofs(out_dir: Path, roots: dict[str, str], deps: dict[str, list[str]], leaf_crate: str) -> None:
+    """Bazel files that build the same sources with Rattle's own rules, which prove them."""
+    packages = {crate: root.split("/")[0] for crate, root in roots.items()}
+
+    def labels(crate: str) -> str:
+        own = [f"//{packages[d]}:{d}" for d in deps[crate] if d in packages]
+        return "[" + ", ".join(f'"{label}"' for label in [*own, "@rattle//library/std"]) + "]"
+
+    for crate, package in packages.items():
+        if crate == "scale_app":
+            text = (
+                'load("@rattle//bazel:rules.bzl", "rattle_binary")\n\n'
+                f"DEPS = {labels(crate)}\n\n"
+                'rattle_binary(name = "scale_app", deps = DEPS)\n\n'
+                'rattle_binary(name = "scale_app_release", o3 = True, deps = DEPS)\n'
+            )
+        else:
+            text = (
+                'load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")\n\n'
+                f'rattle_library(name = "{crate}", deps = {labels(crate)})\n'
+            )
+            if crate == leaf_crate:
+                text += f'\nrattle_test(name = "test", crate = ":{crate}")\n'
+        (out_dir / package / "BUILD.bazel").write_text(text, encoding="utf-8")
+
+    (out_dir / "MODULE.bazel").write_text('bazel_dep(name = "rattle")\n', encoding="utf-8")
+    (out_dir / ".bazelversion").write_text(RATTLE_BAZEL_VERSION + "\n", encoding="utf-8")
+    script = out_dir / "rattle-prove.sh"
+    script.write_text(
+        RATTLE_PROVE_SCRIPT.replace("@PACKAGES@", " ".join(packages.values())).replace(
+            "@LEAF_TEST@", f"//{packages[leaf_crate]}:test"
+        ),
+        encoding="utf-8",
+    )
+    script.chmod(0o755)
+
+
+# ---------------------------------------------------------------------------
 # Blood emitter
 # ---------------------------------------------------------------------------
 
@@ -2113,8 +2348,8 @@ def main() -> int:
     parser.add_argument("--crates", type=int, default=DEFAULT_CRATES)
     parser.add_argument(
         "--langs",
-        default="rust,blood,go,cpp",
-        help="Comma-separated languages to generate (rust,blood,go,cpp)",
+        default="rust,rattle,blood,go,cpp",
+        help="Comma-separated languages to generate (rust,rattle,blood,go,cpp)",
     )
     parser.add_argument("--out", default=None, help="Output root directory (default: ../generated)")
     parser.add_argument("--if-missing", action="store_true", help="Skip languages already generated by this generator version with these options")
@@ -2134,6 +2369,8 @@ def main() -> int:
             continue
         if lang == "rust":
             emit_rust(lang_dir, args.modules, args.funcs, args.crates)
+        elif lang == "rattle":
+            emit_rattle(lang_dir, args.modules, args.funcs, args.crates)
         elif lang == "blood":
             emit_blood(lang_dir, args.modules, args.funcs)
         elif lang == "go":

@@ -30,7 +30,10 @@ Every contender implements the exact same logical graph with zero external depen
 
 ### Contender Workspace Structure
 - **Rust (LLVM & Forge):** Multi-crate Cargo workspace (`core-types` + 16 domain crates of 16 modules each + `scale-app` = 18 crates). Forge runs with `FORGE_POWER=max` to utilize all pinned CPUs fairly.
-- **Blood 0.0.25:** Multi-file package (`core.blood`, `mod_000.blood`..`mod_255.blood`, `main.blood`).
+- **Rattle:** The Rust sources, without `#![no_std]` (Rattle's `core` has no `Debug`), as the same 18 crates. The standard library is built, and for the proved row also proved, beforehand.
+  - **Rattle (unproved, session):** built with `--unproved`, so nothing is verified and the row is `safe = false`. `rattle build --incremental` stays running and keeps its state in memory. An edit is timed from asking it to rebuild until it answers `ok`, so process startup is not included (times below 10 ms are given to one decimal), and *Clean Dev* is the time from starting it to its first build. Compare this row with the others with that in mind. `rattle build` cannot build tests, so *Leaf Test* is an ordinary command outside the session: a generated `Makefile` runs Rattle's per-crate steps and skips those whose inputs did not change.
+  - **Rattle (proved):** the same sources built with Rattle's Bazel rules, which prove that the program has no undefined behavior and compile it with its proof, so this row is `safe = true`. That rests on what Rattle trusts, such as its front end and its model of x86 and Linux. Running out of stack or heap still aborts. Every time includes the proof. Bazel's server keeps running between edits, as it does in normal use. The leaf test proves and runs all the unit tests of the last crate, because the rules cannot pick one. The release binary is not stripped, since the theorem is about that exact file, so its size includes a symbol table.
+- **Blood 0.0.25:** Multi-file package (`core.blood`, `mod_000.blood`..`mod_255.blood`, `main.blood`). Built with Blood's own LLVM, its default, by unsetting `BLOOD_CC`. Dev commands use Blood's own build daemon (`BLOOD_DAEMON=1`), which keeps compiler state in memory. Each edit is still a full `blood` command, timed from start to exit.
 - **Go 1.27:** Multi-package module (`internal/core`, `internal/mod000`..`internal/mod255`, `cmd/app`).
 - **C++20 (Fil-C & `ftlc`):** Separate `src/core.{hpp,cpp}` + `src/mod_NNN.{hpp,cpp}` + `src/main.cpp` + `src/tests.cpp` with exact header dependency rules in a parallel `Makefile` (`-j$(nproc)`).
 
@@ -41,7 +44,7 @@ Every contender implements the exact same logical graph with zero external depen
 - `modules = 256`, `funcs = 12`, `seed = 42`, `rounds = 16`
 - Expected `u64` checksum: **`3239791446832001242`**
 
-Every release binary is executed and verified bit-for-bit against this checksum.
+Every release binary is executed and verified bit-for-bit against this checksum. For contenders that set `dev_app`, so is the dev binary, before the edits and after they are undone, and it must print a different checksum after each Core API edit.
 
 ---
 

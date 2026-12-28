@@ -137,16 +137,19 @@ safe = true
 targets = ["linux-x64"]
 test_cmd = "blood test"
 
+# Without BLOOD_CC, Blood compiles with its own LLVM, its default. With an external clang, it runs fewer jobs
+# when the machine is short of free memory, so clean builds took from 9 to 28 s.
 [contenders.release]
 clean_cmd = "rm -rf bin /tmp/thunderdome-02-blood-rel-db /tmp/thunderdome-02-blood-rel-objs"
-build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-rel-objs blood --db /tmp/thunderdome-02-blood-rel-db build app.main.main -o bin/scale-app"
+build_cmd = "mkdir -p bin && env -u BLOOD_CC BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-rel-objs blood --db /tmp/thunderdome-02-blood-rel-db build app.main.main -o bin/scale-app"
 artifacts = { app = "bin/scale-app" }
 
 [contenders.scale_dev]
-clean_cmd = "rm -rf bin/scale-app-dev /tmp/thunderdome-02-blood-dev-db /tmp/thunderdome-02-blood-dev-objs"
-build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db build --dev app.main.main -o bin/scale-app-dev"
-check_cmd = "BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db check"
-leaf_test_cmd = "BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db test -k mod_255"
+# The first build starts the daemon. Stopping it here makes that one keep to the CPU limit.
+clean_cmd = "(env -u BLOOD_CC BLOOD_DAEMON=1 BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db daemon stop || true) && rm -rf bin/scale-app-dev /tmp/thunderdome-02-blood-dev-db /tmp/thunderdome-02-blood-dev-objs"
+build_cmd = "mkdir -p bin && env -u BLOOD_CC BLOOD_DAEMON=1 BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db build --dev app.main.main -o bin/scale-app-dev"
+check_cmd = "env -u BLOOD_CC BLOOD_DAEMON=1 BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db check"
+leaf_test_cmd = "env -u BLOOD_CC BLOOD_DAEMON=1 BLOOD_OBJ_CACHE=/tmp/thunderdome-02-blood-dev-objs blood --db /tmp/thunderdome-02-blood-dev-db test -k mod_255"
 leaf_file = "mod_255.blood"
 leaf_marker = "// LEAF_EDIT_MARKER"
 leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce} // LEAF_EDIT_MARKER"
@@ -225,3 +228,78 @@ core_body_replacement = "volatile uint64_t _bench_nonce = x ^ {nonce}ULL; (void)
 core_file = "src/core.hpp"
 core_marker = "inline constexpr uint64_t CORE_REV = 1; // CORE_EDIT_MARKER"
 core_replacement = "inline constexpr uint64_t CORE_REV = {nonce}ULL; // CORE_EDIT_MARKER"
+
+
+# Rattle is built with `--unproved`, and then its own documentation says that even safe code can
+# corrupt memory, so both rows are `safe = false`. The rows share one source tree and differ only
+# in how they rebuild: `rattle` runs a command per edit, and `rattle-session` keeps the compiler
+# running. `lib` builds the standard library, which is not part of any timing. Rattle has no version
+# number, so its executable's hash is recorded.
+
+[[contenders]]
+id = "rattle-session"
+name = "Rattle (unproved, session)"
+language = "rattle"
+dir = "generated/rattle"
+version_cmd = "echo rattle sha256:$(sha256sum $(command -v rattle) | cut -c1-12)"
+safe = false
+targets = ["linux-x64"]
+test_cmd = "make -s -j$(nproc) lib && make -s -j$(nproc) tests"
+
+[contenders.release]
+clean_cmd = "make -s -j$(nproc) lib && rm -rf bin-session && mkdir bin-session"
+build_cmd = "mkdir -p bin-session && make -s -j$(nproc) lib && ./rattle-build.sh -O3 --output bin-session/scale-app && strip bin-session/scale-app"
+artifacts = { app = "bin-session/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "make -s -j$(nproc) lib && rm -rf target-session && mkdir target-session"
+session_cmd = "./rattle-build.sh --incremental --output target-session/scale-app"
+dev_app = "target-session/scale-app"
+# `rattle build` cannot build tests, so this is an ordinary command outside the session.
+leaf_test_cmd = "make -s -j$(nproc) leaf-test"
+leaf_file = "domain-15/src/mod_255.rs"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // LEAF_EDIT_MARKER"
+mid_file = "domain-08/src/mod_128.rs"
+mid_marker = "// MID_BODY_EDIT_MARKER"
+mid_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // MID_BODY_EDIT_MARKER"
+core_body_file = "core-types/src/lib.rs"
+core_body_marker = "// CORE_BODY_EDIT_MARKER"
+core_body_replacement = "let _bench_nonce: u64 = x ^ {nonce}; // CORE_BODY_EDIT_MARKER"
+core_file = "core-types/src/lib.rs"
+core_marker = "pub const CORE_REV: u64 = 1; // CORE_EDIT_MARKER"
+core_replacement = "pub const CORE_REV: u64 = {nonce}; // CORE_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rattle-proved"
+name = "Rattle (proved)"
+language = "rattle"
+dir = "generated/rattle"
+version_cmd = "echo rattle sha256:$(sha256sum $(command -v rattle) | cut -c1-12)"
+safe = true
+targets = ["linux-x64"]
+
+# Not stripped: the theorem is about this exact file.
+[contenders.release]
+clean_cmd = "./rattle-prove.sh clean && rm -rf bin-proved"
+build_cmd = "./rattle-prove.sh release && install -D target-proved/bin/app/scale_app_release bin-proved/scale-app"
+artifacts = { app = "bin-proved/scale-app" }
+
+[contenders.scale_dev]
+clean_cmd = "./rattle-prove.sh clean"
+build_cmd = "./rattle-prove.sh dev"
+dev_app = "target-proved/bin/app/scale_app"
+leaf_test_cmd = "./rattle-prove.sh leaf-test"
+leaf_file = "domain-15/src/mod_255.rs"
+leaf_marker = "// LEAF_EDIT_MARKER"
+leaf_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // LEAF_EDIT_MARKER"
+mid_file = "domain-08/src/mod_128.rs"
+mid_marker = "// MID_BODY_EDIT_MARKER"
+mid_replacement = "let _bench_nonce: u64 = ctx.seed ^ {nonce}; // MID_BODY_EDIT_MARKER"
+core_body_file = "core-types/src/lib.rs"
+core_body_marker = "// CORE_BODY_EDIT_MARKER"
+core_body_replacement = "let _bench_nonce: u64 = x ^ {nonce}; // CORE_BODY_EDIT_MARKER"
+core_file = "core-types/src/lib.rs"
+core_marker = "pub const CORE_REV: u64 = 1; // CORE_EDIT_MARKER"
+core_replacement = "pub const CORE_REV: u64 = {nonce}; // CORE_EDIT_MARKER"

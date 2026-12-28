@@ -31,6 +31,7 @@ mise run test-harness                        # harness unit tests
 - **Keep the CPU count the same** as the published snapshot (see its header). `--only` runs refuse a mismatch; full runs only warn.
 - **Never hand-edit `results/`.** Change the manifest or harness, re-run and `accept`.
 - `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache.
+- `01-log-stats` and `02-scale-rebuild` need `rattle` on `PATH` and its source checkout, for the standard library and test runner. Set `RATTLE_HOME` to the checkout's `rattle/` folder if it is not `~/dev/github.com/anthropics/rattle/rattle`. The `rattle-proved` row in `02` also needs `bazel`, about 15 GB in `~/.cache/bazel`, and, the first time, several minutes to prove the standard library.
 - `01-log-stats` keeps 4 GiB of generated logs in `generated/`. After a generator or `[workload]` change, copy the hashes `generate.py` prints into `challenge.toml`; `bench` refuses to start if they differ.
 - `04-grpc-stream` needs `uv` for `build`, `test` and `bench`, and the `h2load` version named in `challenge.toml` for `bench`. After changing `proto/shop.proto`, run `generator/codegen.sh` and commit the generated Go, Rust, Blood and C++ code.
 - Benchmarks temporarily edit source at `*_EDIT_MARKER` comments. Keep the markers, and check `git status` if a run is interrupted.

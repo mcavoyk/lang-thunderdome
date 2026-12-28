@@ -155,6 +155,7 @@ search	GET	/v2/query	1	1	999999999	0	0	0
 These keep the comparison about the languages instead of tricks.
 
 - **Standard library only**, apart from the hash map below. No SIMD intrinsics, inline assembly or `unsafe`; `cpp-ftlc` remains the unsafe reference. Standard library search functions such as `memchr` are allowed even if they use SIMD internally.
+- **x86-64-v3 (AVX2, BMI2)** for every release build, because Rattle's code always needs it. The `rattle` row is built without proofs, so it is marked unsafe although its source has no `unsafe`.
 - **No regular expressions** or general-purpose date parsers. Write the parser by hand.
 - **Concurrency is up to each contender.** Use whatever is considered good practice in that language: goroutines, scoped threads, tasks, a pipeline, a work queue. The number of workers and how the work is split are free choices, with three limits:
   - Work it out at run time from the CPUs the process is *allowed* to use, not the machine's total. Don't hard-code a worker count tuned to the benchmark machine.
