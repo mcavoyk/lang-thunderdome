@@ -11,6 +11,7 @@ challenges/*/cpp/bin-*/
 challenges/*/cpp/deps-*/
 challenges/*/cpp/third_party/
 challenges/*/*/bin/
+challenges/*/*/.gocache/
 challenges/*/*/bin-*/
 challenges/*/*/target/
 challenges/*/*/target-*/

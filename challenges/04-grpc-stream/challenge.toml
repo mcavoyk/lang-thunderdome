@@ -107,6 +107,30 @@ edit_replacement = "if warehouse == 1_000_000_000+{nonce} { return Level{}, ErrN
 
 
 [[contenders]]
+id = "go-custom"
+name = "Go, custom"
+language = "go"
+dir = "go-custom"
+notes = { library = "its own, on x/sys 0.51.0" }
+version_cmd = "go version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "go vet ./... && go test ./..."
+
+[contenders.release]
+clean_cmd = "rm -rf bin .gocache && GOCACHE=$PWD/.gocache go build -pgo=cmd/server/default.pgo std $(go list -deps -f '{{with .Module}}{{if not (or .Main .Replace)}}{{$.ImportPath}}{{end}}{{end}}' ./cmd/server)"
+build_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -ldflags='-s -w' -o bin/shop-server ./cmd/server"
+artifacts = { app = "bin/shop-server" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -o bin/shop-server-dev ./cmd/server"
+build_cmd = "GOCACHE=$PWD/.gocache go build -o bin/shop-server-dev ./cmd/server"
+edit_file = "../go/internal/core/core.go"
+edit_marker = "// CORE_EDIT_MARKER"
+edit_replacement = "if warehouse == 1_000_000_000+{nonce} { return Level{}, ErrNotFound } // CORE_EDIT_MARKER"
+
+
+[[contenders]]
 id = "rust-llvm"
 name = "Rust (LLVM)"
 language = "rust"

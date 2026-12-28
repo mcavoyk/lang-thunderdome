@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "timestamp_utc": "2026-12-28T07:38:04Z",
+  "timestamp_utc": "2026-12-28T15:21:53Z",
   "challenge": {
     "id": "04-grpc-stream",
     "name": "gRPC Server over HTTP/2",
@@ -283,6 +283,208 @@
       "measured_at_utc": "2026-12-28T07:38:04Z",
       "toolchain_version": "go version go1.27.4 linux/amd64",
       "git_commit": "3e1651e779de407a50d5b793956d316192284f20",
+      "git_dirty": true,
+      "run_count": 3
+    },
+    {
+      "id": "go-custom",
+      "name": "Go, custom",
+      "language": "go",
+      "safe": true,
+      "clean_build_s": 0.28,
+      "artifacts": {
+        "app": {
+          "path": "challenges/04-grpc-stream/go-custom/bin/shop-server",
+          "bytes": 1917088,
+          "mb": 1.83
+        }
+      },
+      "dev": {
+        "incremental_ms": 218,
+        "check_ms": null
+      },
+      "runtime": {
+        "loads": {
+          "simple": {
+            "rate": 538959.0,
+            "p50_us": 377,
+            "p99_us": 608,
+            "p999_us": 749,
+            "elapsed_s": 1.51,
+            "full_load_s": 1.437,
+            "server_cpus_used": 0.58,
+            "client_load": 0.544,
+            "peak_rss_mb": 3.96,
+            "runs": [
+              {
+                "rate": 535398.9,
+                "p50_us": 377,
+                "p99_us": 612,
+                "p999_us": 802,
+                "elapsed_s": 1.51,
+                "full_load_s": 1.437,
+                "server_cpus_used": 0.58,
+                "client_load": 0.548
+              },
+              {
+                "rate": 538959.0,
+                "p50_us": 379,
+                "p99_us": 604,
+                "p999_us": 740,
+                "elapsed_s": 1.525,
+                "full_load_s": 1.405,
+                "server_cpus_used": 0.66,
+                "client_load": 0.527
+              },
+              {
+                "rate": 544098.9,
+                "p50_us": 372,
+                "p99_us": 608,
+                "p999_us": 749,
+                "elapsed_s": 1.494,
+                "full_load_s": 1.441,
+                "server_cpus_used": 0.56,
+                "client_load": 0.544
+              }
+            ]
+          },
+          "stream": {
+            "rate": 5618120.3,
+            "p50_us": 28152,
+            "p99_us": 32442,
+            "p999_us": 34416,
+            "elapsed_s": 2.333,
+            "full_load_s": 2.125,
+            "server_cpus_used": 0.79,
+            "client_load": 0.22,
+            "peak_rss_mb": 27.11,
+            "runs": [
+              {
+                "rate": 5649967.6,
+                "p50_us": 28152,
+                "p99_us": 32442,
+                "p999_us": 34217,
+                "elapsed_s": 2.3,
+                "full_load_s": 2.045,
+                "server_cpus_used": 0.79,
+                "client_load": 0.227
+              },
+              {
+                "rate": 5618120.3,
+                "p50_us": 28046,
+                "p99_us": 31891,
+                "p999_us": 34416,
+                "elapsed_s": 2.333,
+                "full_load_s": 2.125,
+                "server_cpus_used": 0.79,
+                "client_load": 0.22
+              },
+              {
+                "rate": 5411892.3,
+                "p50_us": 29145,
+                "p99_us": 38521,
+                "p999_us": 41658,
+                "elapsed_s": 2.404,
+                "full_load_s": 2.167,
+                "server_cpus_used": 0.91,
+                "client_load": 0.21
+              }
+            ]
+          },
+          "large16": {
+            "rate": 40666.7,
+            "p50_us": 665,
+            "p99_us": 1530,
+            "p999_us": 2533,
+            "elapsed_s": 0.51,
+            "full_load_s": 0.432,
+            "server_cpus_used": 1.6,
+            "client_load": 0.367,
+            "peak_rss_mb": 7.23,
+            "runs": [
+              {
+                "rate": 44874.5,
+                "p50_us": 629,
+                "p99_us": 1392,
+                "p999_us": 2113,
+                "elapsed_s": 0.489,
+                "full_load_s": 0.402,
+                "server_cpus_used": 1.45,
+                "client_load": 0.402
+              },
+              {
+                "rate": 40513.2,
+                "p50_us": 714,
+                "p99_us": 1530,
+                "p999_us": 2533,
+                "elapsed_s": 0.51,
+                "full_load_s": 0.438,
+                "server_cpus_used": 1.65,
+                "client_load": 0.367
+              },
+              {
+                "rate": 40666.7,
+                "p50_us": 665,
+                "p99_us": 2057,
+                "p999_us": 3610,
+                "elapsed_s": 0.517,
+                "full_load_s": 0.432,
+                "server_cpus_used": 1.6,
+                "client_load": 0.344
+              }
+            ]
+          },
+          "large256": {
+            "rate": 5213.4,
+            "p50_us": 5459,
+            "p99_us": 10861,
+            "p999_us": 16411,
+            "elapsed_s": 0.995,
+            "full_load_s": 0.774,
+            "server_cpus_used": 1.84,
+            "client_load": 0.313,
+            "peak_rss_mb": 25.46,
+            "runs": [
+              {
+                "rate": 5213.4,
+                "p50_us": 5459,
+                "p99_us": 17080,
+                "p999_us": 22481,
+                "elapsed_s": 0.995,
+                "full_load_s": 0.774,
+                "server_cpus_used": 1.79,
+                "client_load": 0.313
+              },
+              {
+                "rate": 5013.6,
+                "p50_us": 6242,
+                "p99_us": 10861,
+                "p999_us": 13529,
+                "elapsed_s": 1.013,
+                "full_load_s": 0.893,
+                "server_cpus_used": 1.85,
+                "client_load": 0.294
+              },
+              {
+                "rate": 5793.4,
+                "p50_us": 5227,
+                "p99_us": 9073,
+                "p999_us": 16411,
+                "elapsed_s": 0.896,
+                "full_load_s": 0.767,
+                "server_cpus_used": 1.84,
+                "client_load": 0.382
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "library": "its own, on x/sys 0.51.0"
+      },
+      "measured_at_utc": "2026-12-28T15:21:53Z",
+      "toolchain_version": "go version go1.27.4 linux/amd64",
+      "git_commit": "f8a4068cbad783487a257fe5b59b74a6639f17a0",
       "git_dirty": true,
       "run_count": 3
     },
