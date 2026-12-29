@@ -17,7 +17,7 @@ from bisect import bisect_right
 from pathlib import Path
 from typing import Any
 
-from launcher import Launcher, allowed_cpus
+from launcher import Launcher, allowed_cpus, cpu_s, peak_rss_mb
 
 from .metrics import Metric, build_metrics
 
@@ -119,13 +119,10 @@ class Server:
         raise RuntimeError(f"The server did not listen on port {self.port} within {timeout_s} s")
 
     def cpu_s(self) -> float:
-        # Fields 14 and 15 are user and system time; the name in field 2 may contain spaces.
-        fields = Path(f"/proc/{self._proc.pid}/stat").read_text().rpartition(")")[2].split()
-        return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+        return cpu_s(self._proc.pid)
 
     def peak_rss_mb(self) -> float:
-        status = Path(f"/proc/{self._proc.pid}/status").read_text()
-        return int(re.search(r"^VmHWM:\s+(\d+) kB", status, re.M)[1]) / 1024
+        return peak_rss_mb(self._proc.pid)
 
     def stop(self) -> dict[str, int]:
         """Stop the server and return the calls it counted."""

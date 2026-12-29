@@ -1,0 +1,105 @@
+[challenge]
+id = "03-graph-index"
+name = "In-memory Graph with Eviction"
+workload = "graph_index"
+default_target = "linux-x64"
+supported_targets = ["linux-x64"]
+cpus = 8
+reference_contender = "rust-llvm"
+footnotes = [
+    "The two graphs hold about 100 MB and 2 GB of live data, as measured in Rust (LLVM). Both run the same mix and number of operations. Latency is the time of one walk.",
+    "CPU time is user plus system time of the whole process during the measured part, so it includes garbage collection on other CPUs.",
+    "Fewest GCs per run: the lowest number of full garbage collections the language started by itself within the measured part of a run, for each column group from left to right.",
+]
+
+[workload]
+runs = 3
+cpu_counts = [1, 8]
+seed = 42
+ops_per_round = 65536
+warmup_rounds = 16
+rounds = 640
+# Every garbage-collected contender must finish this many full collections in every run.
+min_collections = 3
+timeout_s = 900
+# The checksum covers every walk and the final graph (SPEC.md section 8). After a change to the
+# operations, sizes or rounds, copy it from a run in which all contenders agree.
+sizes = [
+    { id = "small", label = "100 MB", nodes = 131072, ttl = 256, checksum = "8ec0976cc9c340aa" },
+    { id = "large", label = "2 GB", nodes = 2621440, ttl = 5120, checksum = "871c33bfcafb9472" },
+]
+
+# `test` compares these with generator/reference.py. Arguments as in SPEC.md section 1.
+test_cpu_counts = [1, 2, 3, 8]
+test_cases = [
+    "1 640 40 200 0 100",   # a small mixed run
+    "2 64 3 4096 0 20",     # many operations on the same node in one round
+    "3 128 1 500 0 60",     # every put expires in the next round
+    "4 1280 256 512 5 95",  # mostly LRU eviction, with warm-up rounds
+    "5 1920 9 3000 1 20",   # more operations than one worker takes at a time
+    "18446744073709551615 64 65536 1 0 200", # one operation per round, largest seed and TTL
+    "7 64 5 0 0 3",         # rounds without operations
+    "8 640 5 100 0 0",      # no rounds after loading
+]
+
+# --- Contenders ---
+#
+# As in 01-log-stats: `clean_cmd` leaves the standard library and the hash map package built, so a
+# clean build is the contender's own code, and release builds target x86-64-v3. The rebuild edit
+# adds a branch no operation takes, so the compiler has to emit new code.
+
+[[contenders]]
+id = "go"
+name = "Go 1.27"
+language = "go"
+dir = "go"
+hash_map = "built-in map (Go 1.27.4)"
+version_cmd = "go version"
+safe = true
+garbage_collected = true
+targets = ["linux-x64"]
+test_cmd = "go vet ./... && go test ./..."
+
+[contenders.notes]
+links = "plain pointers"
+link_cost = "Links are plain pointers. The garbage collector traces them, and pointer writes pass its write barrier while it runs. Each node has a mutex, taken only when an edge list that two workers can reach changes; walks take no locks."
+
+[contenders.release]
+clean_cmd = "rm -rf bin .gocache && GOAMD64=v3 GOCACHE=$PWD/.gocache go build std"
+build_cmd = "mkdir -p bin && GOAMD64=v3 GOCACHE=$PWD/.gocache go build -ldflags='-s -w' -o bin/graph-index ./cmd/graph-index"
+artifacts = { app = "bin/graph-index" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && GOCACHE=$PWD/.gocache go build -o bin/graph-index-dev ./cmd/graph-index"
+build_cmd = "GOCACHE=$PWD/.gocache go build -o bin/graph-index-dev ./cmd/graph-index"
+edit_file = "internal/core/core.go"
+edit_marker = "// GRAPH_EDIT_MARKER"
+edit_replacement = "if ids == 1_000_000_000_000+{nonce} { return Op{} } // GRAPH_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rust-llvm"
+name = "Rust (LLVM)"
+language = "rust"
+dir = "rust"
+hash_map = "hashbrown 0.17.2"
+version_cmd = "rustc --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "cargo test --workspace --target-dir target-llvm"
+
+[contenders.notes]
+links = "`Arc` + `RwLock` per node"
+link_cost = "Links are `Arc` pointers, so making, dropping or following one updates an atomic reference count. Safe Rust also needs a lock to change a shared node, so each node has an `RwLock`: a walk takes it for reading at every node, and every change to a node, including its place in the LRU list, takes it for writing."
+
+[contenders.release]
+clean_cmd = "RUSTFLAGS='-C target-cpu=x86-64-v3' cargo build --release --target-dir target-llvm && cargo clean --release --target-dir target-llvm -p graph-core -p graph-index"
+build_cmd = "RUSTFLAGS='-C target-cpu=x86-64-v3' cargo build --release --target-dir target-llvm"
+artifacts = { app = "target-llvm/release/graph-index" }
+
+[contenders.dev]
+warmup_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --target-dir target-llvm"
+build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build --target-dir target-llvm"
+edit_file = "graph-core/src/lib.rs"
+edit_marker = "// GRAPH_EDIT_MARKER"
+edit_replacement = "if ids == 1_000_000_000_000 + {nonce} { return load_op(seed, 1, index); } // GRAPH_EDIT_MARKER"

@@ -263,6 +263,8 @@ def _format(value: float | None, unit: str) -> str:
         return f"{value:.2f} {unit}"
     if unit == "x":
         return f"{value:.2f}x"
+    if unit == "µs" and value < 100:
+        return f"{value:.2f} µs"
     return f"{value:,.0f} {unit}"
 
 

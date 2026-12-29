@@ -16,7 +16,7 @@ Go, Rust, C++, Blood and Rattle all compile to machine code. The difference is w
 
 - **Go can get close.** Our hand-written Go gRPC server reached 91–103% of the speed of the Rust one with the same design. Go used profile-guided optimization and Rust did not.
 - **It stops looking like Go.** That server gave up goroutine-per-call, normal allocation and the standard network stack.
-- **Allocation is where Go should fall behind.** Its GC has to scan live memory and adds work to pointer writes. A large heap full of pointers should be the worst case. *Not tested yet; the planned `03-graph-index` challenge is meant to.*
+- **Allocation is where Go should fall behind.** Its GC has to scan live memory and adds work to pointer writes. A large heap full of pointers should be the worst case. *Not measured yet; [`03-graph-index`](../challenges/03-graph-index/SPEC.md) tests it, and its results are still to come.*
 
 ## 2. The default: the ecosystem
 

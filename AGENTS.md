@@ -17,6 +17,7 @@ mise run test  <challenge> -- --only blood
 mise run build <challenge> -- --only blood
 mise run bench 01-log-stats                  # 8 CPUs, set in challenge.toml
 mise run bench 02-scale-rebuild              # 8 CPUs, set in challenge.toml
+mise run bench 03-graph-index                # 8 CPUs, set in challenge.toml
 mise run bench 04-grpc-stream                # 8 CPUs: 2 for the server, 6 for h2load
 mise run compare <challenge>                 # published vs pending
 mise run accept <challenge>                  # publish pending to results/
@@ -33,6 +34,7 @@ mise run test-harness                        # harness unit tests
 - `02-scale-rebuild` runs `go clean -cache`, which clears the user's global Go build cache.
 - `01-log-stats` and `02-scale-rebuild` need `rattle` on `PATH` and its source checkout, for the standard library and test runner. Set `RATTLE_HOME` to the checkout's `rattle/` folder if it is not `~/dev/github.com/anthropics/rattle/rattle`. The `rattle-proved` row in `02` also needs `bazel`, about 15 GB in `~/.cache/bazel`, and, the first time, several minutes to prove the standard library.
 - `01-log-stats` keeps 4 GiB of generated logs in `generated/`. After a generator or `[workload]` change, copy the hashes `generate.py` prints into `challenge.toml`; `bench` refuses to start if they differ.
+- `03-graph-index` checks results against `checksum` in `challenge.toml`. After changing the spec, sizes or `[workload]`, update `generator/reference.py` too, and set the checksum only once every contender agrees on it.
 - `04-grpc-stream` needs `uv` for `build`, `test` and `bench`, and the `h2load` version named in `challenge.toml` for `bench`. After changing `proto/shop.proto`, run `generator/codegen.sh` and commit the generated Go, Rust, Blood and C++ code.
 - Benchmarks temporarily edit source at `*_EDIT_MARKER` comments. Keep the markers, and check `git status` if a run is interrupted.
 
