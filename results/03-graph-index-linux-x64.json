@@ -1,0 +1,712 @@
+{
+  "schema_version": 1,
+  "timestamp_utc": "2026-12-29T05:53:06Z",
+  "challenge": {
+    "id": "03-graph-index",
+    "name": "In-memory Graph with Eviction",
+    "workload": "graph_index",
+    "default_target": "linux-x64",
+    "supported_targets": [
+      "linux-x64"
+    ],
+    "cpus": 8,
+    "reference_contender": "rust-llvm",
+    "footnotes": [
+      "The two graphs hold about 100 MB and 2 GB of live data, as measured in Rust (LLVM). Both run the same mix and number of operations. Latency is the time of one walk.",
+      "CPU time is user plus system time of the whole process during the measured part, so it includes garbage collection on other CPUs.",
+      "Fewest GCs per run: the lowest number of full garbage collections the language started by itself within the measured part of a run, for each column group from left to right.",
+      "Code lines: the program's own source in this repository, without blank lines, comments, tests, build files, the standard library or external packages. Formatting styles differ between languages, so small differences mean little."
+    ]
+  },
+  "workload": {
+    "runs": 3,
+    "seed": 42,
+    "ops_per_round": 65536,
+    "warmup_rounds": 16,
+    "rounds": 640,
+    "min_collections": 3,
+    "timeout_s": 900,
+    "sizes": [
+      {
+        "id": "small",
+        "label": "100 MB",
+        "nodes": 131072,
+        "ttl": 256,
+        "cpu_counts": [
+          1,
+          8
+        ],
+        "checksum": "8ec0976cc9c340aa"
+      },
+      {
+        "id": "large",
+        "label": "2 GB",
+        "nodes": 2621440,
+        "ttl": 5120,
+        "cpu_counts": [
+          8
+        ],
+        "checksum": "871c33bfcafb9472"
+      }
+    ],
+    "test_cpu_counts": [
+      1,
+      2,
+      3,
+      8
+    ],
+    "test_cases": [
+      "1 640 40 200 0 100",
+      "2 64 3 4096 0 20",
+      "3 128 1 500 0 60",
+      "4 1280 256 512 5 95",
+      "5 1920 9 3000 1 20",
+      "18446744073709551615 64 65536 1 0 200",
+      "7 64 5 0 0 3",
+      "8 640 5 100 0 0"
+    ]
+  },
+  "target": "linux-x64",
+  "cross_compiled": false,
+  "runs": 3,
+  "host": {
+    "target": "linux-x64",
+    "system": "Linux",
+    "machine": "x86_64",
+    "cpus": 8
+  },
+  "contenders": [
+    {
+      "id": "go",
+      "name": "Go 1.27",
+      "language": "go",
+      "safe": true,
+      "clean_build_s": 0.18,
+      "artifacts": {
+        "app": {
+          "path": "challenges/03-graph-index/go/bin/graph-index",
+          "bytes": 1654944,
+          "mb": 1.58
+        }
+      },
+      "dev": {
+        "incremental_ms": 196,
+        "check_ms": null
+      },
+      "runtime": {
+        "tests": {
+          "small-1": {
+            "ops_s": 755242,
+            "p50_us": 1.57,
+            "p99_us": 3.84,
+            "p999_us": 17.92,
+            "cpu_s": 55.46,
+            "peak_rss_mb": 336.72,
+            "wall_s": 55.54,
+            "collections": 89,
+            "runs": [
+              {
+                "ops_s": 748371,
+                "wall_s": 56.05,
+                "cpu_s": 55.99,
+                "peak_rss_mb": 336.72,
+                "p50_us": 1.6,
+                "p99_us": 3.84,
+                "p999_us": 16.13,
+                "collections": 89
+              },
+              {
+                "ops_s": 755242,
+                "wall_s": 55.54,
+                "cpu_s": 55.46,
+                "peak_rss_mb": 339.15,
+                "p50_us": 1.57,
+                "p99_us": 3.84,
+                "p999_us": 20.48,
+                "collections": 89
+              },
+              {
+                "ops_s": 763522,
+                "wall_s": 54.93,
+                "cpu_s": 54.82,
+                "peak_rss_mb": 333.23,
+                "p50_us": 1.55,
+                "p99_us": 3.74,
+                "p999_us": 17.92,
+                "collections": 89
+              }
+            ]
+          },
+          "small-8": {
+            "ops_s": 6034250,
+            "p50_us": 1.12,
+            "p99_us": 2.91,
+            "p999_us": 15.23,
+            "cpu_s": 51.64,
+            "peak_rss_mb": 304.55,
+            "wall_s": 6.95,
+            "collections": 108,
+            "runs": [
+              {
+                "ops_s": 6060525,
+                "wall_s": 6.92,
+                "cpu_s": 51.39,
+                "peak_rss_mb": 304.55,
+                "p50_us": 1.12,
+                "p99_us": 2.88,
+                "p999_us": 15.23,
+                "collections": 108
+              },
+              {
+                "ops_s": 5987891,
+                "wall_s": 7.0,
+                "cpu_s": 52.03,
+                "peak_rss_mb": 305.71,
+                "p50_us": 1.12,
+                "p99_us": 2.94,
+                "p999_us": 15.36,
+                "collections": 109
+              },
+              {
+                "ops_s": 6034250,
+                "wall_s": 6.95,
+                "cpu_s": 51.64,
+                "peak_rss_mb": 303.46,
+                "p50_us": 1.12,
+                "p99_us": 2.91,
+                "p999_us": 15.23,
+                "collections": 108
+              }
+            ]
+          },
+          "large-8": {
+            "ops_s": 2948896,
+            "p50_us": 3.14,
+            "p99_us": 6.53,
+            "p999_us": 37.38,
+            "cpu_s": 109.14,
+            "peak_rss_mb": 4253.17,
+            "wall_s": 14.22,
+            "collections": 6,
+            "runs": [
+              {
+                "ops_s": 3023493,
+                "wall_s": 13.87,
+                "cpu_s": 106.46,
+                "peak_rss_mb": 4227.4,
+                "p50_us": 3.04,
+                "p99_us": 6.08,
+                "p999_us": 35.84,
+                "collections": 7
+              },
+              {
+                "ops_s": 2948896,
+                "wall_s": 14.22,
+                "cpu_s": 109.14,
+                "peak_rss_mb": 4253.17,
+                "p50_us": 3.14,
+                "p99_us": 6.53,
+                "p999_us": 37.38,
+                "collections": 6
+              },
+              {
+                "ops_s": 2763809,
+                "wall_s": 15.18,
+                "cpu_s": 116.39,
+                "peak_rss_mb": 4279.91,
+                "p50_us": 3.33,
+                "p99_us": 7.87,
+                "p999_us": 37.89,
+                "collections": 6
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "links": "plain pointers",
+        "link_cost": "Links are plain pointers. The garbage collector traces them, and pointer writes pass its write barrier while it runs. Each node has a mutex, taken only when an edge list that two workers can reach changes; walks take no locks."
+      },
+      "code_lines": 647,
+      "measured_at_utc": "2026-12-29T05:53:06Z",
+      "toolchain_version": "go version go1.27.4 linux/amd64",
+      "git_commit": "d28d8c5ea6f56a82f6e5c94f2dbd6c9ff56a71d5",
+      "git_dirty": false,
+      "run_count": 3
+    },
+    {
+      "id": "rust-llvm",
+      "name": "Rust (LLVM)",
+      "language": "rust",
+      "safe": true,
+      "clean_build_s": 2.47,
+      "artifacts": {
+        "app": {
+          "path": "challenges/03-graph-index/rust/target-llvm/release/graph-index",
+          "bytes": 447680,
+          "mb": 0.43
+        }
+      },
+      "dev": {
+        "incremental_ms": 232,
+        "check_ms": null
+      },
+      "runtime": {
+        "tests": {
+          "small-1": {
+            "ops_s": 823354,
+            "p50_us": 1.63,
+            "p99_us": 3.74,
+            "p999_us": 14.72,
+            "cpu_s": 50.9,
+            "peak_rss_mb": 154.75,
+            "wall_s": 50.94,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 794829,
+                "wall_s": 52.77,
+                "cpu_s": 52.41,
+                "peak_rss_mb": 260.52,
+                "p50_us": 1.7,
+                "p99_us": 4.1,
+                "p999_us": 15.87,
+                "collections": null
+              },
+              {
+                "ops_s": 826572,
+                "wall_s": 50.74,
+                "cpu_s": 50.7,
+                "peak_rss_mb": 154.75,
+                "p50_us": 1.62,
+                "p99_us": 3.74,
+                "p999_us": 14.72,
+                "collections": null
+              },
+              {
+                "ops_s": 823354,
+                "wall_s": 50.94,
+                "cpu_s": 50.9,
+                "peak_rss_mb": 154.75,
+                "p50_us": 1.63,
+                "p99_us": 3.74,
+                "p999_us": 14.59,
+                "collections": null
+              }
+            ]
+          },
+          "small-8": {
+            "ops_s": 5337099,
+            "p50_us": 1.33,
+            "p99_us": 3.23,
+            "p999_us": 15.23,
+            "cpu_s": 52.97,
+            "peak_rss_mb": 160.32,
+            "wall_s": 7.86,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 5380992,
+                "wall_s": 7.79,
+                "cpu_s": 52.75,
+                "peak_rss_mb": 160.21,
+                "p50_us": 1.33,
+                "p99_us": 3.23,
+                "p999_us": 15.23,
+                "collections": null
+              },
+              {
+                "ops_s": 5295211,
+                "wall_s": 7.92,
+                "cpu_s": 53.48,
+                "peak_rss_mb": 160.32,
+                "p50_us": 1.33,
+                "p99_us": 3.26,
+                "p999_us": 15.49,
+                "collections": null
+              },
+              {
+                "ops_s": 5337099,
+                "wall_s": 7.86,
+                "cpu_s": 52.97,
+                "peak_rss_mb": 160.36,
+                "p50_us": 1.33,
+                "p99_us": 3.23,
+                "p999_us": 15.23,
+                "collections": null
+              }
+            ]
+          },
+          "large-8": {
+            "ops_s": 3148756,
+            "p50_us": 3.04,
+            "p99_us": 6.21,
+            "p999_us": 23.04,
+            "cpu_s": 94.54,
+            "peak_rss_mb": 2231.63,
+            "wall_s": 13.32,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 3114052,
+                "wall_s": 13.47,
+                "cpu_s": 95.68,
+                "peak_rss_mb": 2231.72,
+                "p50_us": 3.1,
+                "p99_us": 6.21,
+                "p999_us": 23.04,
+                "collections": null
+              },
+              {
+                "ops_s": 3148756,
+                "wall_s": 13.32,
+                "cpu_s": 94.42,
+                "peak_rss_mb": 2231.36,
+                "p50_us": 3.04,
+                "p99_us": 6.14,
+                "p999_us": 22.27,
+                "collections": null
+              },
+              {
+                "ops_s": 3152056,
+                "wall_s": 13.31,
+                "cpu_s": 94.54,
+                "peak_rss_mb": 2231.63,
+                "p50_us": 3.04,
+                "p99_us": 6.21,
+                "p999_us": 23.04,
+                "collections": null
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "links": "`Arc` + `RwLock` per node",
+        "link_cost": "Links are `Arc` pointers, so making, dropping or following one updates an atomic reference count. Safe Rust also needs a lock to change a shared node, so each node has an `RwLock`: a walk takes it for reading at every node, and every change to a node, including its place in the LRU list, takes it for writing."
+      },
+      "code_lines": 859,
+      "measured_at_utc": "2026-12-29T05:53:06Z",
+      "toolchain_version": "rustc 1.101.0 (4fe83d837 2026-12-22)",
+      "git_commit": "d28d8c5ea6f56a82f6e5c94f2dbd6c9ff56a71d5",
+      "git_dirty": false,
+      "run_count": 3
+    },
+    {
+      "id": "blood",
+      "name": "Blood 0.0.25",
+      "language": "blood",
+      "safe": true,
+      "clean_build_s": 1.23,
+      "artifacts": {
+        "app": {
+          "path": "challenges/03-graph-index/blood/bin/graph-index",
+          "bytes": 504072,
+          "mb": 0.48
+        }
+      },
+      "dev": {
+        "incremental_ms": 1296,
+        "check_ms": 39
+      },
+      "runtime": {
+        "tests": {
+          "small-1": {
+            "ops_s": 610335,
+            "p50_us": 1.86,
+            "p99_us": 4.0,
+            "p999_us": 15.49,
+            "cpu_s": 68.59,
+            "peak_rss_mb": 173.34,
+            "wall_s": 68.72,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 610335,
+                "wall_s": 68.72,
+                "cpu_s": 68.59,
+                "peak_rss_mb": 173.34,
+                "p50_us": 1.86,
+                "p99_us": 4.0,
+                "p999_us": 15.49,
+                "collections": null
+              },
+              {
+                "ops_s": 607461,
+                "wall_s": 69.05,
+                "cpu_s": 68.91,
+                "peak_rss_mb": 173.34,
+                "p50_us": 1.87,
+                "p99_us": 4.1,
+                "p999_us": 15.49,
+                "collections": null
+              },
+              {
+                "ops_s": 611237,
+                "wall_s": 68.62,
+                "cpu_s": 68.56,
+                "peak_rss_mb": 173.34,
+                "p50_us": 1.84,
+                "p99_us": 4.0,
+                "p999_us": 15.49,
+                "collections": null
+              }
+            ]
+          },
+          "small-8": {
+            "ops_s": 4423302,
+            "p50_us": 1.6,
+            "p99_us": 3.84,
+            "p999_us": 17.66,
+            "cpu_s": 68.52,
+            "peak_rss_mb": 218.56,
+            "wall_s": 9.48,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 4423302,
+                "wall_s": 9.48,
+                "cpu_s": 68.52,
+                "peak_rss_mb": 218.97,
+                "p50_us": 1.6,
+                "p99_us": 3.84,
+                "p999_us": 17.41,
+                "collections": null
+              },
+              {
+                "ops_s": 4390582,
+                "wall_s": 9.55,
+                "cpu_s": 68.89,
+                "peak_rss_mb": 218.56,
+                "p50_us": 1.62,
+                "p99_us": 3.87,
+                "p999_us": 17.66,
+                "collections": null
+              },
+              {
+                "ops_s": 4432942,
+                "wall_s": 9.46,
+                "cpu_s": 68.41,
+                "peak_rss_mb": 215.95,
+                "p50_us": 1.6,
+                "p99_us": 3.81,
+                "p999_us": 17.66,
+                "collections": null
+              }
+            ]
+          },
+          "large-8": {
+            "ops_s": 2650634,
+            "p50_us": 3.33,
+            "p99_us": 6.27,
+            "p999_us": 28.93,
+            "cpu_s": 116.4,
+            "peak_rss_mb": 2701.59,
+            "wall_s": 15.82,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 2644714,
+                "wall_s": 15.86,
+                "cpu_s": 116.83,
+                "peak_rss_mb": 2680.77,
+                "p50_us": 3.33,
+                "p99_us": 6.27,
+                "p999_us": 27.14,
+                "collections": null
+              },
+              {
+                "ops_s": 2650634,
+                "wall_s": 15.82,
+                "cpu_s": 116.4,
+                "peak_rss_mb": 2705.8,
+                "p50_us": 3.33,
+                "p99_us": 6.34,
+                "p999_us": 28.93,
+                "collections": null
+              },
+              {
+                "ops_s": 2663625,
+                "wall_s": 15.75,
+                "cpu_s": 115.92,
+                "peak_rss_mb": 2701.59,
+                "p50_us": 3.3,
+                "p99_us": 6.27,
+                "p999_us": 28.93,
+                "collections": null
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "links": "`Shared` + two `Mutex`es per node",
+        "link_cost": "Links are `Shared` pointers, so making, dropping or following one updates an atomic reference count. Changing a shared node needs a lock, and Blood's only lock lets in one task at a time, so walks that meet at a node wait for each other. Blood also cannot compare two pointers, so finding an edge reads the ID in each node on the list. Each node has one lock for its outgoing edges, which walks take at every node, and one for the rest. `std.Map` cannot hold values that must be released, so it gives a position in a list of `Shared` pointers kept beside it."
+      },
+      "code_lines": 766,
+      "measured_at_utc": "2026-12-29T05:53:06Z",
+      "toolchain_version": "blood 0.0.25 (store vintage #e480e909)",
+      "git_commit": "d28d8c5ea6f56a82f6e5c94f2dbd6c9ff56a71d5",
+      "git_dirty": false,
+      "run_count": 3
+    },
+    {
+      "id": "rattle",
+      "name": "Rattle (unproved)",
+      "language": "rattle",
+      "safe": false,
+      "clean_build_s": 0.21,
+      "artifacts": {
+        "app": {
+          "path": "challenges/03-graph-index/rattle/bin-release/graph-index",
+          "bytes": 460408,
+          "mb": 0.44
+        }
+      },
+      "dev": {
+        "incremental_ms": 43,
+        "check_ms": null
+      },
+      "runtime": {
+        "tests": {
+          "small-1": {
+            "ops_s": 1047694,
+            "p50_us": 1.15,
+            "p99_us": 2.75,
+            "p999_us": 12.54,
+            "cpu_s": 39.82,
+            "peak_rss_mb": 166.62,
+            "wall_s": 40.03,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 1047694,
+                "wall_s": 40.03,
+                "cpu_s": 39.82,
+                "peak_rss_mb": 166.63,
+                "p50_us": 1.15,
+                "p99_us": 2.75,
+                "p999_us": 12.54,
+                "collections": null
+              },
+              {
+                "ops_s": 1060274,
+                "wall_s": 39.56,
+                "cpu_s": 39.48,
+                "peak_rss_mb": 166.62,
+                "p50_us": 1.14,
+                "p99_us": 2.72,
+                "p999_us": 12.29,
+                "collections": null
+              },
+              {
+                "ops_s": 1036321,
+                "wall_s": 40.47,
+                "cpu_s": 40.34,
+                "peak_rss_mb": 166.62,
+                "p50_us": 1.17,
+                "p99_us": 2.78,
+                "p999_us": 13.06,
+                "collections": null
+              }
+            ]
+          },
+          "small-8": {
+            "ops_s": 7589586,
+            "p50_us": 1.06,
+            "p99_us": 2.69,
+            "p999_us": 14.59,
+            "cpu_s": 41.12,
+            "peak_rss_mb": 196.71,
+            "wall_s": 5.53,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 7597147,
+                "wall_s": 5.52,
+                "cpu_s": 40.98,
+                "peak_rss_mb": 196.71,
+                "p50_us": 1.04,
+                "p99_us": 2.69,
+                "p999_us": 14.59,
+                "collections": null
+              },
+              {
+                "ops_s": 7589586,
+                "wall_s": 5.53,
+                "cpu_s": 41.12,
+                "peak_rss_mb": 193.59,
+                "p50_us": 1.06,
+                "p99_us": 2.69,
+                "p999_us": 14.85,
+                "collections": null
+              },
+              {
+                "ops_s": 7570886,
+                "wall_s": 5.54,
+                "cpu_s": 41.15,
+                "peak_rss_mb": 197.46,
+                "p50_us": 1.06,
+                "p99_us": 2.69,
+                "p999_us": 14.59,
+                "collections": null
+              }
+            ]
+          },
+          "large-8": {
+            "ops_s": 4042796,
+            "p50_us": 2.66,
+            "p99_us": 4.48,
+            "p999_us": 23.04,
+            "cpu_s": 78.83,
+            "peak_rss_mb": 2276.25,
+            "wall_s": 10.37,
+            "collections": null,
+            "runs": [
+              {
+                "ops_s": 4042796,
+                "wall_s": 10.37,
+                "cpu_s": 78.84,
+                "peak_rss_mb": 2276.25,
+                "p50_us": 2.66,
+                "p99_us": 4.48,
+                "p999_us": 23.81,
+                "collections": null
+              },
+              {
+                "ops_s": 4038785,
+                "wall_s": 10.39,
+                "cpu_s": 78.83,
+                "peak_rss_mb": 2256.5,
+                "p50_us": 2.66,
+                "p99_us": 4.54,
+                "p999_us": 22.78,
+                "collections": null
+              },
+              {
+                "ops_s": 4052369,
+                "wall_s": 10.35,
+                "cpu_s": 78.62,
+                "peak_rss_mb": 2281.74,
+                "p50_us": 2.66,
+                "p99_us": 4.48,
+                "p999_us": 23.04,
+                "collections": null
+              }
+            ]
+          }
+        }
+      },
+      "notes": {
+        "links": "`Arc` + `RwLock` per node",
+        "link_cost": "The same source as Rust (LLVM), so the same `Arc` pointers and `RwLock`s, but with Rattle's own versions of them and its own memory allocator."
+      },
+      "code_lines": 859,
+      "measured_at_utc": "2026-12-29T05:53:06Z",
+      "toolchain_version": "rattle sha256:f33002fbf311",
+      "git_commit": "d28d8c5ea6f56a82f6e5c94f2dbd6c9ff56a71d5",
+      "git_dirty": false,
+      "run_count": 3
+    }
+  ]
+}

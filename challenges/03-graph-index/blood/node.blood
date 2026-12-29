@@ -1,0 +1,224 @@
+/// A node and the pointers that lead to it.
+///
+/// Every pointer is a `Shared<Node>`, which counts the pointers and frees the node when the last
+/// one is released. The nodes point at each other in cycles, so `detach` and `Lru.remove` must run
+/// for a removed node, or it would never be freed.
+///
+/// Changing a shared node takes a lock, even in the steps where only one task can reach it. Blood
+/// has no lock that lets several readers in, and `Mutex.with` moves the value out and back, so the
+/// edges that walks read have a small lock of their own. No task takes a node's lock while it
+/// holds another's.
+namespace app.node
+
+pub struct Node {
+    pub id: u64
+    pub version: Atomic<u64> // the last put
+    pub used: Atomic<u32> // the last round that used the node
+    pub dead: Atomic<bool>
+    pub out: Mutex<Vec<Edge>> // oldest first
+    pub state: Mutex<State>
+}
+
+pub struct Edge { pub to: Shared<Node>, pub weight: u32 }
+
+pub struct State {
+    pub payload: Vec<u8>
+    pub incoming: Vec<Shared<Node>> // the nodes with an edge to this one, in any order
+    // The partition's LRU list.
+    prev: Option<Shared<Node>>
+    pub next: Option<Shared<Node>>
+    listed: bool
+}
+
+pub fn Node.new(id: u64, round: u32) -> Shared<Node> {
+    Shared.new(Node {
+        id
+        version: Atomic.new(0u64)
+        used: Atomic.new(round)
+        dead: Atomic.new(false)
+        out: Mutex.new(Vec.new_linear<Edge>())
+        state: Mutex.new(State { payload: [], incoming: Vec.new_linear(), prev: .None, next: .None, listed: false })
+    })
+}
+
+/// Lets go of one pointer to a node.
+pub fn release(move node: Shared<Node>) { Shared.release_with(move node) { move n => free(move n) } }
+
+pub fn release_some(move node: Option<Shared<Node>>) {
+    if move node is .Some(n) { release(move n) }
+}
+
+pub fn release_all(move nodes: Vec<Shared<Node>>) { nodes.drain_with { move n => release(move n) } }
+
+fn release_edges(move edges: Vec<Edge>) {
+    edges.drain_with { move e =>
+        let Edge { to, .. } = move e
+        release(move to)
+    }
+}
+
+/// Runs for the last pointer. A node that was detached has nothing left to release.
+fn free(move node: Node) {
+    let Node { out, state, .. } = move node
+    release_edges(Mutex.into_inner(move out))
+    let State { incoming, prev, next, .. } = Mutex.into_inner(move state)
+    release_all(move incoming)
+    release_some(move prev)
+    release_some(move next)
+}
+
+pub fn id_of(node: Shared<Node>) -> u64 { node.with { n => n.id } }
+
+pub fn is_dead(node: Shared<Node>) -> bool { node.with { n => n.dead.load(.Relaxed) } }
+
+/// True for the first caller in a round. Many walks start at the same few nodes, so it looks
+/// before writing to the shared cache line.
+pub fn first_use(node: Shared<Node>, round: u32) -> bool {
+    node.with { n => n.used.load(.Relaxed) != round && n.used.swap(round, .Relaxed) != round }
+}
+
+/// Blood cannot compare two pointers. While an edge exists its nodes are alive, so equal IDs mean the
+/// same node.
+fn position(out: Vec<Edge>, to: u64) -> Option<u64> { out.find_index { e => id_of(e.to) == to } }
+
+/// Adds or updates an edge. Only the task that owns this node's partition calls it.
+pub fn link(from: Shared<Node>, to: Shared<Node>, weight: u32) -> bool {
+    let id = id_of(from)
+    let target = id_of(to)
+    if id == target { return false }
+    let known: bool = false
+    let oldest: Option<Edge> = from.with { n => n.out.with { mut out =>
+        if position(out, target) is .Some(at) {
+            out[at].weight = weight
+            known = true
+            return .None
+        }
+        let oldest: Option<Edge> = if out.len_linear() == app.core.MAX_EDGES { out.try_remove(0) } else { .None }
+        out.push_linear(Edge { to: to.share(), weight })
+        move oldest
+    } }
+    if move oldest is .Some(edge) { let_go(move edge, id) }
+    if !known {
+        to.with { n => n.state.with { mut state => state.incoming.push_linear(from.share()) } }
+    }
+    true
+}
+
+/// Removes an edge that `rng` chooses.
+pub fn unlink(from: Shared<Node>, mut rng: app.core.Rng) -> bool {
+    let edge: Option<Edge> = from.with { n => n.out.with { mut out =>
+        if out.is_empty_linear() { .None } else { out.try_remove(rng.below(out.len_linear())) }
+    } }
+    if move edge is .Some(e) {
+        let_go(move e, id_of(from))
+        return true
+    }
+    false
+}
+
+/// Finishes the removal of an edge that is out of its node's list already.
+fn let_go(move edge: Edge, from: u64) {
+    let Edge { to, .. } = move edge
+    let back: Option<Shared<Node>> = to.with { n => n.state.with { mut state =>
+        let .Some(at) = state.incoming.find_index { n => id_of(n) == from } else { return .None }
+        state.incoming.swap(at, state.incoming.len_linear() - 1)
+        state.incoming.try_pop()
+    } }
+    release_some(move back)
+    release(move to)
+}
+
+/// Removes every edge from and to this node. Other tasks may be detaching its neighbors, so it
+/// takes both lists first. An edge that both ends remove is gone once.
+pub fn detach(node: Shared<Node>) {
+    let id = id_of(node)
+    let out = node.with { n => n.out.with { mut out => std.mem.replace(mut out, Vec.new_linear()) } }
+    let incoming = node.with { n => n.state.with { mut state =>
+        std.mem.replace(mut state.incoming, Vec.new_linear())
+    } }
+    out.drain_with { move edge => let_go(move edge, id) }
+    incoming.drain_with { move from =>
+        let edge: Option<Edge> = from.with { n => n.out.with { mut out =>
+            if position(out, id) is .Some(at) { out.try_remove(at) } else { .None }
+        } }
+        if move edge is .Some(e) {
+            let Edge { to, .. } = move e
+            release(move to)
+        }
+        release(move from)
+    }
+}
+
+/// Releases every pointer in a node, when the whole graph is going away.
+pub fn clear(node: Shared<Node>) {
+    let out = node.with { n => n.out.with { mut out => std.mem.replace(mut out, Vec.new_linear()) } }
+    let incoming = node.with { n => n.state.with { mut state =>
+        std.mem.replace(mut state.incoming, Vec.new_linear())
+    } }
+    release_edges(move out)
+    release_all(move incoming)
+    set_prev(node, .None)
+    set_next(node, .None)
+}
+
+/// A doubly linked list through the nodes, least recently used first.
+pub struct Lru { pub head: Option<Shared<Node>>, tail: Option<Shared<Node>> }
+
+pub fn Lru.new() -> Lru { Lru { head: .None, tail: .None } }
+
+pub fn Lru.free(move lru: Lru) {
+    let Lru { head, tail } = move lru
+    release_some(move head)
+    release_some(move tail)
+}
+
+pub fn Lru.push(mut lru: Lru, node: Shared<Node>) {
+    let last = std.mem.replace(mut lru.tail, .Some(node.share()))
+    if last is .Some(l) {
+        set_next(l, .Some(node.share()))
+    } else {
+        lru.set_head(.Some(node.share()))
+    }
+    node.with { n => n.state.with { mut state =>
+        state.listed = true
+        std.mem.swap(mut state.prev, mut last)
+    } }
+    release_some(move last)
+}
+
+/// Does nothing for a node that is not in the list yet.
+pub fn Lru.remove(mut lru: Lru, node: Shared<Node>) {
+    let (listed, prev, next) = node.with { n => n.state.with { mut state => (
+        std.mem.replace(mut state.listed, false),
+        std.mem.replace(mut state.prev, .None),
+        std.mem.replace(mut state.next, .None),
+    ) } }
+    if listed {
+        let after = share_some(next)
+        if prev is .Some(p) { set_next(p, move after) } else { lru.set_head(move after) }
+        let before = share_some(prev)
+        if next is .Some(n) { set_prev(n, move before) } else { release_some(std.mem.replace(mut lru.tail, move before)) }
+    }
+    release_some(move prev)
+    release_some(move next)
+}
+
+fn Lru.set_head(mut lru: Lru, move node: Option<Shared<Node>>) {
+    release_some(std.mem.replace(mut lru.head, move node))
+}
+
+fn set_next(node: Shared<Node>, move next: Option<Shared<Node>>) {
+    let other = move next
+    node.with { n => n.state.with { mut state => std.mem.swap(mut state.next, mut other) } }
+    release_some(move other)
+}
+
+fn set_prev(node: Shared<Node>, move prev: Option<Shared<Node>>) {
+    let other = move prev
+    node.with { n => n.state.with { mut state => std.mem.swap(mut state.prev, mut other) } }
+    release_some(move other)
+}
+
+pub fn share_some(node: Option<Shared<Node>>) -> Option<Shared<Node>> {
+    if node is .Some(n) { .Some(n.share()) } else { .None }
+}

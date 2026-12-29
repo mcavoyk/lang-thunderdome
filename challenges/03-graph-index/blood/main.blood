@@ -1,0 +1,104 @@
+/// Runs seeded operations on an in-memory graph. See SPEC.md.
+namespace app.main
+
+const USAGE: str = "usage: graph-index <seed> <nodes> <ttl> <ops-per-round> <warmup-rounds> <rounds>"
+const LIMIT: u64 = 1 << 30
+
+struct Usage { message: str }
+
+@derive(Copy)
+struct Command { config: app.graph.Config, warmup: u64, rounds: u64 }
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        try {
+            run(parse(std.os.args_bytes())?)?
+            0
+        } catch {
+            Usage { message } => {
+                std.sys.Stdio.eprintln("graph-index: $message")
+                2
+            }
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("graph-index: $kind")
+                1
+            }
+        }
+    }
+}
+
+fn number(arg: std.bytes.Bytes) -> u64 fails { Usage } {
+    let digits = arg.view_of()
+    let n: u64 = 0
+    if digits.len() == 0 { fail Usage { message: "arguments must be numbers\n$USAGE" } }
+    for c in digits {
+        if c < '0' || c > '9' { fail Usage { message: "arguments must be numbers\n$USAGE" } }
+        n = try { n.checked_mul(10)?.checked_add((c - '0').to_u64())? } catch {
+            std.Overflow { .. } => fail Usage { message: "number too large\n$USAGE" }
+        }
+    }
+    n
+}
+
+fn parse(args: Vec<std.bytes.Bytes>) -> Command fails { Usage } {
+    if args.len() != 6 { fail Usage { message: USAGE.clone() } }
+    let seed = number(args[0])?
+    let nodes = number(args[1])?
+    let ttl = number(args[2])?
+    let ops = number(args[3])?
+    let warmup = number(args[4])?
+    let rounds = number(args[5])?
+    if nodes == 0 || nodes % app.core.PARTITIONS != 0 || nodes > LIMIT {
+        fail Usage { message: "nodes must be a multiple of 64, from 64 to 2^30" }
+    }
+    if ttl == 0 || ttl > 65536 { fail Usage { message: "ttl must be from 1 to 65536" } }
+    if ops >= 1 << 32 { fail Usage { message: "ops-per-round must be below 2^32" } }
+    if warmup > LIMIT || rounds > LIMIT || warmup + rounds > LIMIT {
+        fail Usage { message: "there can be at most 2^30 rounds" }
+    }
+    Command { config: app.graph.Config { seed, nodes, ttl, ops }, warmup, rounds }
+}
+
+/// The harness measures between its answer to "ready" and our "done". End of input also counts.
+/// `input` keeps what was read past the line.
+fn signal(word: str, mut input: std.bytes.Bytes) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(std.bytes.of_str("$word\n"))?
+    while std.bytes.find_byte(input, 0, input.len(), '\n') == input.len() {
+        input.reserve(64)
+        if std.sys.Stdio.read_in(mut input)? == 0 { return }
+    }
+    input.consume(std.bytes.find_byte(input, 0, input.len(), '\n') + 1)
+}
+
+fn run(command: Command) needs { std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
+    let graph = app.graph.Graph.new(command.config)
+    defer graph.free()
+    graph.load()
+    graph.run(command.warmup)
+    graph.reset_latencies()
+    let input = std.bytes.Bytes.with_capacity(64)
+    signal("ready", mut input)?
+    graph.run(command.rounds)
+    signal("done", mut input)?
+    std.sys.Stdio.write_out(report(graph))?
+}
+
+fn report(graph: app.graph.Graph) -> std.bytes.Bytes needs { std.tasks.Tasks } {
+    let t = graph.totals()
+    let c = t.count
+    let out = std.bytes.Bytes.with_capacity(65536)
+    out.push_str("checksum ")
+    out.push_hex(t.checksum, 16, .Lower)
+    out.push_byte('\n')
+    let lines: Vec<(str, u64)> = [
+        ("nodes", t.nodes), ("edges", t.edges), ("walks", c.walks), ("missed", c.missed), ("visited", c.visited)
+        ("created", c.created), ("updated", c.updated), ("deleted", c.deleted), ("linked", c.linked)
+        ("unlinked", c.unlinked), ("expired", c.expired), ("evicted", c.evicted)
+    ]
+    for (name, value) in lines { out.push_str("$name $value\n") }
+    let latencies = graph.latencies()
+    for i in 0..latencies.len() {
+        if latencies[i] > 0 { out.push_str("latency ${app.core.bucket_start(i)} ${latencies[i]}\n") }
+    }
+    out
+}

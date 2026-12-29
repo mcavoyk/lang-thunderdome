@@ -263,12 +263,16 @@ def _format(value: float | None, unit: str) -> str:
         return f"{value:.2f} {unit}"
     if unit == "x":
         return f"{value:.2f}x"
+    if unit == "µs" and value < 100:
+        return f"{value:.2f} µs"
     return f"{value:,.0f} {unit}"
 
 
 def verdict(old: Metric, new: Metric) -> str:
     if old.value is None or new.value is None:
         return "not measured on both sides"
+    if new.kind == "count":
+        return "same" if new.value == old.value else "changed (not judged)"
     better = "better" if (new.value > old.value) == old.higher_is_better else "worse"
     if new.kind == "exact":
         return "same" if new.value == old.value else f"changed ({better})"

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -27,6 +28,18 @@ class Finished:
 
 def allowed_cpus() -> list[int]:
     return sorted(os.sched_getaffinity(0))
+
+
+def cpu_s(pid: int) -> float:
+    """User and system time of a running process, all threads together."""
+    # Fields 14 and 15; the name in field 2 may contain spaces.
+    fields = Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()
+    return (int(fields[11]) + int(fields[12])) / os.sysconf("SC_CLK_TCK")
+
+
+def peak_rss_mb(pid: int) -> float:
+    status = Path(f"/proc/{pid}/status").read_text()
+    return int(re.search(r"^VmHWM:\s+(\d+) kB", status, re.M)[1]) / 1024
 
 
 class Launcher:

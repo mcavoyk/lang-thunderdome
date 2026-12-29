@@ -1,0 +1,501 @@
+/// The in-memory graph and its rounds.
+///
+/// Each round runs the four steps of SPEC.md section 5, one after another. In every step, one task
+/// per CPU the process may use (`Tasks.width`) takes work from a shared counter:
+///
+///  1. Walks: chunks of operations. The nodes and edges do not change. The other operations are
+///     sorted by partition for the next steps.
+///  2. Nodes, 3. Edges, 4. Eviction: whole partitions. A partition's map, LRU list and outgoing
+///     edges belong to the task that took it. Removing a node or adding an edge also changes nodes
+///     of other partitions, which is what the locks in each node are for.
+///
+/// Steps 1 and 3 read the maps of all partitions, 2 and 4 change one. The partitions are moved into
+/// locks for those two (`lock_all`) and out again, so that reading their maps needs no lock.
+namespace app.graph
+
+const CHUNK: u64 = 256 // operations a task takes at a time
+
+/// The command line of SPEC.md section 1.
+@derive(Copy)
+pub struct Config { pub seed: u64, pub nodes: u64, pub ttl: u64, pub ops: u64 }
+
+/// IDs are below this number.
+fn Config.ids(c: Config) -> u64 { c.nodes + c.nodes / 4 }
+
+@derive(Copy, Eq, Show, Default)
+pub struct Counters {
+    pub walks: u64, pub missed: u64, pub visited: u64, pub created: u64, pub updated: u64
+    pub deleted: u64, pub linked: u64, pub unlinked: u64, pub expired: u64, pub evicted: u64
+}
+
+fn Counters.add_all(mut c: Counters, all: Vec<Counters>) {
+    for o in all { c.add(o) }
+}
+
+fn Counters.add(mut c: Counters, o: Counters) {
+    c.walks += o.walks
+    c.missed += o.missed
+    c.visited += o.visited
+    c.created += o.created
+    c.updated += o.updated
+    c.deleted += o.deleted
+    c.linked += o.linked
+    c.unlinked += o.unlinked
+    c.expired += o.expired
+    c.evicted += o.evicted
+}
+
+/// Where a round's operations come from.
+enum Source { Load, Seeded, Given { ops: Vec<app.core.Op> } }
+
+fn Source.op(s: Source, c: Config, round: u32, index: u32) -> app.core.Op {
+    match s {
+        .Load => app.core.load_op(c.seed, c.ttl, index)
+        .Seeded => app.core.round_op(c.seed, c.ids(), c.ttl, round, index)
+        .Given { ops } => ops[index]
+    }
+}
+
+@derive(Copy)
+struct Update { index: u32, op: app.core.Op }
+
+struct Created { node: Shared<app.node.Node>, rng: app.core.Rng }
+
+@derive(Copy)
+struct Expiry { id: u64, version: u64 }
+
+/// `std.Map` cannot own values that must be released, such as counted pointers. They are in `nodes`
+/// instead, in the order of the map's own entries: a new entry goes last, and the last one takes the
+/// place of a removed one.
+struct Partition {
+    ids: Map<u64, ()>
+    nodes: Vec<Shared<app.node.Node>>
+    lru: app.node.Lru
+    expiring: Vec<Vec<Expiry>> // by round, modulo its length
+
+    // Scratch for the current round.
+    created: Mutex<Vec<Created>> // step 3 takes it out of a partition that others read
+    used: Vec<Shared<app.node.Node>>
+}
+
+/// What step 1 found for one partition.
+struct Found { node_ops: Vec<Update>, edge_ops: Vec<Update>, used: Mutex<Vec<Shared<app.node.Node>>> }
+
+@derive(Copy)
+struct Visit { id: u64, version: u64 }
+
+/// What a walk returns to its caller.
+struct Walked { version: u64, path: Vec<Visit>, payload: Vec<u8> }
+
+struct Worker { found: Vec<Found>, walked: Vec<Walked>, latencies: Vec<u64>, count: Counters, sum: u64 }
+
+pub struct Graph {
+    config: Config
+    parts: Vec<Partition>
+    workers: Vec<Worker>
+    count: Counters
+    sum: u64
+    round: u32
+}
+
+fn Partition.new(capacity: u64, ttl: u64) -> Partition {
+    let expiring: Vec<Vec<Expiry>> = Vec.with_capacity(ttl + 1)
+    for _ in 0..=ttl { expiring.push([]) }
+    Partition {
+        ids: Map.with_capacity(capacity), nodes: Vec.with_capacity(capacity), lru: app.node.Lru.new(), expiring
+        created: Mutex.new(Vec.new_linear()), used: Vec.new_linear()
+    }
+}
+
+fn Worker.new() -> Worker {
+    let found: Vec<Found> = Vec.new_linear()
+    for _ in 0..app.core.PARTITIONS {
+        found.push_linear(Found { node_ops: [], edge_ops: [], used: Mutex.new(Vec.new_linear()) })
+    }
+    Worker { found, walked: [], latencies: Vec.filled(app.core.BUCKETS, 0), count: Counters.default(), sum: 0 }
+}
+
+fn new_workers() -> Vec<Worker> needs { std.tasks.Tasks } {
+    let workers: Vec<Worker> = Vec.new_linear()
+    for _ in 0..std.num.max(std.tasks.Tasks.width(), 1) { workers.push_linear(Worker.new()) }
+    workers
+}
+
+fn Worker.free(move w: Worker) {
+    let Worker { found, .. } = move w
+    found.drain_with { move f =>
+        let Found { used, .. } = move f
+        app.node.release_all(Mutex.into_inner(move used))
+    }
+}
+
+fn lock_all<T: ?Discard + std.Portable>(move items: Vec<T>) -> Vec<Mutex<T>> {
+    let locked: Vec<Mutex<T>> = Vec.with_capacity(items.len_linear())
+    for item in move items { locked.push_linear(Mutex.new(move item)) }
+    locked
+}
+
+fn unlock_all<T: ?Discard + std.Portable>(move locked: Vec<Mutex<T>>) -> Vec<T> {
+    let items: Vec<T> = Vec.with_capacity(locked.len_linear())
+    for item in move locked { items.push_linear(Mutex.into_inner(move item)) }
+    items
+}
+
+fn find(parts: [Partition], id: u64) -> Option<view Shared<app.node.Node>> from { parts } {
+    let p = id % app.core.PARTITIONS
+    let .Some(at) = parts[p].ids.index_of_opt(id) else { return .None }
+    .Some(parts[p].nodes[at])
+}
+
+/// Returns an empty graph.
+pub fn Graph.new(config: Config) -> Graph needs { std.tasks.Tasks } {
+    let parts: Vec<Partition> = Vec.new_linear()
+    for _ in 0..app.core.PARTITIONS {
+        parts.push_linear(Partition.new(config.nodes / app.core.PARTITIONS, config.ttl))
+    }
+    Graph { config, parts, workers: new_workers(), count: Counters.default(), sum: 0, round: 0 }
+}
+
+/// Frees all nodes. They point at each other in cycles, so it empties each of them first.
+pub fn Graph.free(move g: Graph) needs { std.tasks.Tasks } {
+    let Graph { parts, workers, .. } = move g
+    std.tasks.for_n_bounded(parts.len_linear(), workers.len_linear()) { number =>
+        for node in parts[number].nodes.view_linear() { app.node.clear(node) }
+    }
+    workers.drain_with { move w => w.free() }
+    parts.drain_with { move p =>
+        let Partition { nodes, lru, created, used, .. } = move p
+        app.node.release_all(move nodes)
+        app.node.release_all(move used)
+        lru.free()
+        Mutex.into_inner(move created).drain_with { move c =>
+            let Created { node, .. } = move c
+            app.node.release(move node)
+        }
+    }
+}
+
+/// Runs round 0, then lets go of its oversized scratch space. It has no walks to count.
+pub fn Graph.load(mut g: Graph) needs { std.tasks.Tasks } {
+    g.run_round(g.config.nodes, .Load)
+    std.mem.replace(mut g.workers, new_workers()).drain_with { move w => w.free() }
+    for i in 0..g.parts.len_linear() {
+        app.node.release_all(std.mem.replace(mut g.parts[i].used, Vec.new_linear()))
+    }
+}
+
+/// Runs the next rounds.
+pub fn Graph.run(mut g: Graph, rounds: u64) needs { std.tasks.Tasks } {
+    for _ in 0..rounds { g.run_round(g.config.ops, .Seeded) }
+}
+
+/// Forgets the walks timed so far.
+pub fn Graph.reset_latencies(mut g: Graph) {
+    for i in 0..g.workers.len_linear() { g.workers[i].latencies = Vec.filled(app.core.BUCKETS, 0) }
+}
+
+/// Counts the walks in each latency bucket.
+pub fn Graph.latencies(g: Graph) -> Vec<u64> {
+    let total: Vec<u64> = Vec.filled(app.core.BUCKETS, 0)
+    for w in g.workers.view_linear() {
+        for i in 0..app.core.BUCKETS { total[i] += w.latencies[i] }
+    }
+    total
+}
+
+/// Runs `ops` operations from `source`.
+@overflow(wrap)
+fn Graph.run_round(mut g: Graph, ops: u64, source: Source) needs { std.tasks.Tasks } {
+    g.find_and_walk(ops, source)
+    g.change_maps(.Nodes)
+    let ids = g.config.ids()
+    g.count.add_all(std.tasks.for_n_bounded(app.core.PARTITIONS, g.workers.len_linear()) { number =>
+        change_edges(g.parts, g.workers, number, ids)
+    })
+    g.change_maps(.Eviction)
+    g.round += 1
+}
+
+fn Graph.find_and_walk(mut g: Graph, ops: u64, source: Source) needs { std.tasks.Tasks } {
+    let round = g.round
+    let config = g.config
+    let parts = g.parts.view_linear()
+    let next = Atomic.new(0u64)
+    let workers = lock_all(move g.workers)
+    let width = workers.len_linear()
+    std.tasks.for_n_bounded(width, width) { number =>
+        workers[number].with { mut w => walks(mut w, parts, config, round, ops, next, source) }
+    }
+    g.workers = unlock_all(move workers)
+}
+
+@derive(Copy)
+enum MapStep { Nodes, Eviction }
+
+fn Graph.change_maps(mut g: Graph, step: MapStep) needs { std.tasks.Tasks } {
+    let round = g.round
+    let capacity = g.config.nodes / app.core.PARTITIONS
+    let workers = g.workers.view_linear()
+    let parts = lock_all(move g.parts)
+    g.count.add_all(std.tasks.for_n_bounded(app.core.PARTITIONS, workers.len()) { number =>
+        parts[number].with { mut p =>
+            match step {
+                .Nodes => change_nodes(mut p, workers, number, round)
+                .Eviction => evict(mut p, workers, number, round, capacity)
+            }
+        }
+    })
+    g.parts = unlock_all(move parts)
+}
+
+// --- Step 1: walks ---
+
+@overflow(wrap)
+fn walks(mut w: Worker, parts: [Partition], config: Config, round: u32, ops: u64, next: Atomic<u64>, source: Source) {
+    for i in 0..app.core.PARTITIONS {
+        w.found[i].node_ops.clear()
+        w.found[i].edge_ops.clear()
+    }
+    loop {
+        let first = next.fetch_add(CHUNK, .Relaxed)
+        if first >= ops { break }
+        for at in first..std.num.min(first + CHUNK, ops) {
+            let i = at.to_u32()
+            let op = source.op(config, round, i)
+            let part = op.id % app.core.PARTITIONS
+            match op.action {
+                .Walk { steps } => {
+                    let start = std.perf.now_ns()
+                    walk(mut w, parts, app.core.version(round, i), op, steps)
+                    w.latencies[app.core.bucket(std.perf.now_ns() - start)] += 1
+                }
+                .Put { .. } | .Delete => w.found[part].node_ops.push(Update { index: i, op })
+                .Link { .. } | .Unlink => w.found[part].edge_ops.push(Update { index: i, op })
+            }
+        }
+    }
+    for walked in w.walked {
+        let h = app.core.mix(walked.version)
+        for v in walked.path { h = app.core.fold(app.core.fold(h, v.id), v.version) }
+        w.sum += app.core.fold_bytes(h, walked.payload)
+        w.count.visited += walked.path.len()
+    }
+    w.walked.clear()
+}
+
+@overflow(wrap)
+fn walk(mut w: Worker, parts: [Partition], version: u64, op: app.core.Op, steps: u64) {
+    w.count.walks += 1
+    let .Some(start) = find(parts, op.id) else {
+        w.count.missed += 1
+        w.sum += app.core.mix(version)
+        return
+    }
+    if app.node.first_use(start, (version >> 32).to_u32()) {
+        w.found[op.id % app.core.PARTITIONS].used.with { mut used => used.push_linear(start.share()) }
+    }
+    let rng = op.rng
+    let path: Vec<Visit> = Vec.with_capacity(steps)
+    let node = start.share()
+    loop {
+        let next: Option<Shared<app.node.Node>> = node.with { n =>
+            path.push(Visit { id: n.id, version: n.version.load(.Relaxed) })
+            if path.len() == steps { return .None }
+            n.out.with { mut out =>
+                if out.is_empty_linear() { return .None }
+                let edge = out[rng.below(out.len_linear())]
+                rng.steer(edge.weight)
+                .Some(edge.to.share())
+            }
+        }
+        let .Some(to) = move next else { break }
+        app.node.release(std.mem.replace(mut node, move to))
+    }
+    let payload = node.with { n => n.state.with { mut state => state.payload.clone() } }
+    app.node.release(move node)
+    w.walked.push(Walked { version, path, payload })
+}
+
+// --- Step 2: nodes ---
+
+/// Collects a partition's operations from all workers, in the order of the round.
+fn gather(workers: [Worker], from: |Worker| -> [Update]) -> Vec<Update> {
+    let count: u64 = 0
+    for w in workers { count += from(w).len() }
+    let updates: Vec<Update> = Vec.with_capacity(count)
+    for w in workers {
+        for u in from(w) { updates.push(u) }
+    }
+    updates.sort_unstable_by { (a: Update, b: Update) -> std.Ordering => a.index.cmp(b.index) }
+    updates
+}
+
+fn change_nodes(mut p: Partition, workers: [Worker], number: u64, round: u32) -> Counters {
+    let count = Counters.default()
+    for u in gather(workers, { w => w.found[number].node_ops }) {
+        if u.op.action is .Put { ttl } {
+            p.put(mut count, round, app.core.version(round, u.index), u.op, ttl)
+        } else if p.remove(u.op.id) {
+            count.deleted += 1
+        }
+    }
+    count
+}
+
+fn Partition.put(mut p: Partition, mut count: Counters, round: u32, version: u64, op: app.core.Op, ttl: u64) {
+    let rng = op.rng
+    let payload: Vec<u8> = Vec.filled(app.core.payload_size(mut rng), 0)
+    app.core.fill_payload(mut rng, mut payload)
+    let known = p.ids.len()
+    let at = p.ids.ensure(op.id, ())
+    if at == known {
+        let node = app.node.Node.new(op.id, round)
+        p.created.with { mut created => created.push_linear(Created { node: node.share(), rng }) }
+        p.used.push_linear(node.share())
+        p.nodes.push_linear(move node)
+        count.created += 1
+    } else {
+        if app.node.first_use(p.nodes[at], round) { p.used.push_linear(p.nodes[at].share()) }
+        count.updated += 1
+    }
+    p.nodes[at].with { n =>
+        n.version.store(version, .Relaxed)
+        n.state.with { mut state => std.mem.swap(mut state.payload, mut payload) }
+    }
+    let slot = (round.to_u64() + ttl) % p.expiring.len()
+    p.expiring[slot].push(Expiry { id: op.id, version })
+}
+
+/// Takes a node out of everything that points to it, which frees it.
+fn Partition.remove(mut p: Partition, id: u64) -> bool {
+    let .Some(at) = p.ids.index_of_opt(id) else { return false }
+    let _ = p.ids.remove(id)
+    p.nodes.swap(at, p.nodes.len_linear() - 1)
+    let .Some(node) = p.nodes.try_pop() else { return false }
+    p.lru.remove(node)
+    node.with { n => n.dead.store(true, .Relaxed) }
+    app.node.detach(node)
+    app.node.release(move node)
+    true
+}
+
+// --- Step 3: edges ---
+
+fn change_edges(parts: [Partition], workers: [Worker], number: u64, ids: u64) -> Counters {
+    let count = Counters.default()
+    let created = parts[number].created.with { mut c => std.mem.replace(mut c, Vec.new_linear()) }
+    created.drain_with { move c =>
+        let Created { node, rng } = move c
+        if !app.node.is_dead(node) {
+            for _ in 0..4 + rng.below(9) {
+                let to = rng.below(ids)
+                let weight = rng.below(1000).to_u32()
+                if find(parts, to) is .Some(t) { let _ = app.node.link(node, t, weight) }
+            }
+        }
+        app.node.release(move node)
+    }
+
+    for u in gather(workers, { w => w.found[number].edge_ops }) {
+        let .Some(node) = find(parts, u.op.id) else { continue }
+        if u.op.action is .Link { to, weight } {
+            if find(parts, to) is .Some(t) {
+                if app.node.link(node, t, weight) { count.linked += 1 }
+            }
+        } else {
+            let rng = u.op.rng
+            if app.node.unlink(node, mut rng) { count.unlinked += 1 }
+        }
+    }
+    count
+}
+
+// --- Step 4: eviction ---
+
+fn evict(mut p: Partition, workers: [Worker], number: u64, round: u32, capacity: u64) -> Counters {
+    let count = Counters.default()
+    for w in workers {
+        let found = w.found[number].used.with { mut used => std.mem.replace(mut used, Vec.new_linear()) }
+        for node in move found { p.used.push_linear(move node) }
+    }
+    // Pointers that must be released cannot be sorted in place, so this sorts their positions.
+    let order: Vec<(u64, u64)> = Vec.with_capacity(p.used.len_linear())
+    for i in 0..p.used.len_linear() { order.push((app.node.id_of(p.used[i]), i)) }
+    order.sort_unstable_by { (a: (u64, u64), b: (u64, u64)) -> std.Ordering => a.0.cmp(b.0) }
+    for (_, i) in order {
+        if !app.node.is_dead(p.used[i]) {
+            p.lru.remove(p.used[i])
+            p.lru.push(p.used[i])
+        }
+    }
+    while p.used.try_pop() is .Some(node) { app.node.release(move node) }
+
+    let slot = round.to_u64() % p.expiring.len()
+    for e in std.mem.take(mut p.expiring[slot]) {
+        // A later put or a removal makes the entry void.
+        let .Some(at) = p.ids.index_of_opt(e.id) else { continue }
+        let version = p.nodes[at].with { n => n.version.load(.Relaxed) }
+        if version == e.version {
+            let _ = p.remove(e.id)
+            count.expired += 1
+        }
+    }
+    while p.ids.len() > capacity {
+        let id = if p.lru.head is .Some(n) { app.node.id_of(n) } else { break }
+        let _ = p.remove(id)
+        count.evicted += 1
+    }
+    count
+}
+
+// --- Report ---
+
+/// Describes all rounds so far and the graph they left.
+@derive(Eq, Show)
+pub struct Totals { pub checksum: u64, pub nodes: u64, pub edges: u64, pub count: Counters }
+
+@overflow(wrap)
+pub fn Graph.totals(g: Graph) -> Totals needs { std.tasks.Tasks } {
+    let total = Totals { checksum: g.sum, nodes: 0, edges: 0, count: g.count }
+    let width = g.workers.len_linear()
+    let sums = std.tasks.for_n_bounded(app.core.PARTITIONS, width) { number => list_totals(g.parts[number].lru, number) }
+    for (checksum, nodes, edges) in sums {
+        total.checksum += checksum
+        total.nodes += nodes
+        total.edges += edges
+    }
+    for w in g.workers.view_linear() {
+        total.checksum += w.sum
+        total.count.add(w.count)
+    }
+    total
+}
+
+/// The checksum, nodes and edges of one partition.
+fn list_totals(lru: app.node.Lru, number: u64) -> (u64, u64, u64) {
+    let h = app.core.mix(number)
+    let nodes: u64 = 0
+    let edges: u64 = 0
+    let next = app.node.share_some(lru.head)
+    while std.mem.replace(mut next, .None) is .Some(node) {
+        node.with { n =>
+            h = app.core.fold(app.core.fold(h, n.id), n.version.load(.Relaxed))
+            h = app.core.fold(h, n.used.load(.Relaxed).to_u64())
+            n.state.with { mut state =>
+                h = app.core.fold(h, state.incoming.len_linear())
+                h = app.core.fold_bytes(h, state.payload)
+                app.node.release_some(std.mem.replace(mut next, app.node.share_some(state.next)))
+            }
+            n.out.with { mut out =>
+                for e in out.view_linear() {
+                    h = app.core.fold(app.core.fold(h, app.node.id_of(e.to)), e.weight.to_u64())
+                }
+                edges += out.len_linear()
+            }
+        }
+        nodes += 1
+        app.node.release(move node)
+    }
+    app.node.release_some(move next)
+    (h, nodes, edges)
+}

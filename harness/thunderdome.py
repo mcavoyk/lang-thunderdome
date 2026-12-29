@@ -21,6 +21,7 @@ RESULTS_DIR = ROOT / "results"
 
 sys.path.insert(0, str(ROOT / "harness"))
 import snapshots  # noqa: E402
+from code_lines import code_lines  # noqa: E402
 from workloads import get_workload  # noqa: E402
 
 
@@ -338,6 +339,8 @@ def measure(
             "runtime": None,
             "notes": c.get("notes") or {},
         }
+        if sources := c.get("sources"):
+            contender_records[cid]["code_lines"] = code_lines(cdir, sources)
 
         size_str = ", ".join(f"{k}={v['mb']:.2f} MB" for k, v in artifacts_info.items())
         clean_str = f"{clean_build_s:.2f} s" if clean_build_s is not None else "cached"

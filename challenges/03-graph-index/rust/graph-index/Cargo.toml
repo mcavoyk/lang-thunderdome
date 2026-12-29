@@ -1,0 +1,11 @@
+[package]
+name = "graph-index"
+version = "0.1.0"
+edition.workspace = true
+
+[dependencies]
+graph-core = { path = "../graph-core" }
+hashbrown = "0.17.2"
+
+[lints]
+workspace = true

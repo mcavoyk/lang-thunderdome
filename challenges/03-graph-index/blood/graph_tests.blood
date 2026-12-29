@@ -1,0 +1,83 @@
+namespace app.graph
+
+fn op(id: u64, action: app.core.Action, rng: u64) -> app.core.Op {
+    app.core.Op { id, action, rng: app.core.Rng { state: rng } }
+}
+fn put(id: u64, ttl: u64) -> app.core.Op { op(id, .Put { ttl }, 1900 + id) }
+fn edge(id: u64, to: u64, weight: u32) -> app.core.Op { op(id, .Link { to, weight }, 0) }
+fn walk_from(id: u64) -> app.core.Op { op(id, .Walk { steps: 8 }, 7) }
+fn delete(id: u64) -> app.core.Op { op(id, .Delete, 0) }
+
+fn small(nodes: u64, ttl: u64) -> Graph needs { std.tasks.Tasks } {
+    Graph.new(Config { seed: 1, nodes, ttl, ops: 200 })
+}
+
+fn apply(mut g: Graph, move ops: Vec<app.core.Op>) needs { std.tasks.Tasks } {
+    g.run_round(ops.len(), .Given { ops })
+}
+
+fn describe(g: Graph) -> str {
+    let text = ""
+    for id in 0u64..100 {
+        let .Some(node) = find(g.parts, id) else { continue }
+        node.with { n =>
+            text.push("$id(used ${n.used.load(.Relaxed)})->[")
+            n.out.with { mut out =>
+                for e in out.view_linear() { text.push("${app.node.id_of(e.to)}:${e.weight} ") }
+            }
+        }
+        text.push("] ")
+    }
+    text
+}
+
+/// The worked example of SPEC.md section 9.
+test "worked example" {
+    provide { std.tasks.PoolTasks } {
+        let g = small(64, 9)
+        defer g.free()
+        apply(mut g, [put(1, 9), put(2, 9), put(3, 2), put(4, 9)])
+        assert describe(g) == "1(used 0)->[3:893 ] 2(used 0)->[4:684 ] 3(used 0)->[] 4(used 0)->[1:74 ] "
+        apply(mut g, [edge(1, 2, 10), edge(1, 3, 20), edge(4, 1, 5), edge(1, 2, 11), walk_from(1)])
+        assert describe(g) == "1(used 1)->[3:20 2:11 ] 2(used 0)->[4:684 ] 3(used 0)->[] 4(used 0)->[1:5 ] "
+        apply(mut g, [delete(2), walk_from(1), put(65, 9), edge(65, 4, 1), edge(3, 65, 2)])
+        assert describe(g) == "4(used 0)->[] 65(used 2)->[4:1 ] "
+        apply(mut g, [put(66, 9), walk_from(4), edge(66, 4, 3), delete(4), put(4, 9)])
+        assert describe(g) == "4(used 3)->[] 65(used 2)->[] 66(used 3)->[4:3 ] "
+        let count = Counters {
+            walks: 3, visited: 5, created: 7, deleted: 2, linked: 7, expired: 1, evicted: 1
+            missed: 0, updated: 0, unlinked: 0
+        }
+        assert g.totals() == Totals { checksum: 0x2d1549f8243dd015, nodes: 3, edges: 1, count }
+    }
+}
+
+/// Expected values from `generator/reference.py 1 640 40 200 0 100`.
+test "seeded run" {
+    provide { std.tasks.PoolTasks } {
+        let g = small(640, 40)
+        defer g.free()
+        g.load()
+        g.run(100)
+        let t = g.totals()
+        assert (t.checksum, t.nodes, t.edges) == (0x6539ae15ddb3f604u64, 448u64, 1150u64)
+    }
+}
+
+test "removed nodes are freed" {
+    provide { std.tasks.PoolTasks } {
+        let g = small(64, 2)
+        defer g.free()
+        apply(mut g, [put(1, 2), put(2, 1), put(3, 2), put(4, 2)])
+        apply(mut g, [edge(1, 2, 1), edge(2, 3, 1), edge(3, 1, 1), edge(3, 4, 1), edge(4, 3, 1), walk_from(3)])
+        let removed: Vec<Shared<app.node.Node>> = Vec.new_linear()
+        defer app.node.release_all(move removed)
+        for id in [1u64, 3, 4] {
+            if find(g.parts, id) is .Some(node) { removed.push_linear(node.share()) }
+        }
+        assert removed.len_linear() == 3
+        apply(mut g, [delete(3), put(65, 2)]) // 1 and 4 expire
+        // Only the pointers in `removed` are left, so without them the nodes would be gone.
+        for node in removed.view_linear() { assert Shared.strong_count(node) == 1 }
+    }
+}
