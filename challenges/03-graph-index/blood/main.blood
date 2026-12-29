@@ -60,10 +60,14 @@ fn parse(args: Vec<std.bytes.Bytes>) -> Command fails { Usage } {
 }
 
 /// The harness measures between its answer to "ready" and our "done". End of input also counts.
-fn signal(word: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+/// `input` keeps what was read past the line.
+fn signal(word: str, mut input: std.bytes.Bytes) needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out(std.bytes.of_str("$word\n"))?
-    let answer = std.bytes.Bytes.with_capacity(64)
-    let _ = std.sys.Stdio.read_in(mut answer)?
+    while std.bytes.find_byte(input, 0, input.len(), '\n') == input.len() {
+        input.reserve(64)
+        if std.sys.Stdio.read_in(mut input)? == 0 { return }
+    }
+    input.consume(std.bytes.find_byte(input, 0, input.len(), '\n') + 1)
 }
 
 fn run(command: Command) needs { std.sys.Stdio, std.tasks.Tasks } fails { std.sys.IoError } {
@@ -72,9 +76,10 @@ fn run(command: Command) needs { std.sys.Stdio, std.tasks.Tasks } fails { std.sy
     graph.load()
     graph.run(command.warmup)
     graph.reset_latencies()
-    signal("ready")?
+    let input = std.bytes.Bytes.with_capacity(64)
+    signal("ready", mut input)?
     graph.run(command.rounds)
-    signal("done")?
+    signal("done", mut input)?
     std.sys.Stdio.write_out(report(graph))?
 }
 

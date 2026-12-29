@@ -47,6 +47,8 @@ test_cases = [
 # As in 01-log-stats: `clean_cmd` leaves the standard library and the hash map package built, so a
 # clean build is the contender's own code, and release builds target x86-64-v3. The rebuild edit
 # adds a branch no operation takes, so the compiler has to emit new code.
+# Blood reuses few of the standard library objects that `blood-std` builds, so its clean build still
+# includes most of its standard library work.
 
 [[contenders]]
 id = "go"
@@ -118,7 +120,7 @@ test_cmd = "blood check && blood test"
 
 [contenders.notes]
 links = "`Shared` + two `Mutex`es per node"
-link_cost = "Links are `Shared` pointers, so making, dropping or following one updates an atomic reference count. Changing a shared node needs a lock, and Blood's only lock lets in one task at a time, so walks that meet at a node wait for each other. Each node has one lock for its outgoing edges, which walks take at every node, and one for the rest. `std.Map` cannot hold values that must be released, so it gives a position in a list of `Shared` pointers kept beside it."
+link_cost = "Links are `Shared` pointers, so making, dropping or following one updates an atomic reference count. Changing a shared node needs a lock, and Blood's only lock lets in one task at a time, so walks that meet at a node wait for each other. Blood also cannot compare two pointers, so finding an edge reads the ID in each node on the list. Each node has one lock for its outgoing edges, which walks take at every node, and one for the rest. `std.Map` cannot hold values that must be released, so it gives a position in a list of `Shared` pointers kept beside it."
 
 [contenders.release]
 clean_cmd = "rm -rf bin /tmp/thunderdome-03-blood-db /tmp/thunderdome-03-blood-objs /tmp/thunderdome-03-blood-std-db && cd ../blood-std && mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-03-blood-objs blood --db /tmp/thunderdome-03-blood-std-db build app.main.main -o bin/std"
