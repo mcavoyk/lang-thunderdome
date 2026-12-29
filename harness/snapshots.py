@@ -271,6 +271,8 @@ def _format(value: float | None, unit: str) -> str:
 def verdict(old: Metric, new: Metric) -> str:
     if old.value is None or new.value is None:
         return "not measured on both sides"
+    if new.kind == "count":
+        return "same" if new.value == old.value else "changed (not judged)"
     better = "better" if (new.value > old.value) == old.higher_is_better else "worse"
     if new.kind == "exact":
         return "same" if new.value == old.value else f"changed ({better})"

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import sys
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
@@ -152,7 +153,7 @@ class Results(unittest.TestCase):
             runtime = graph_index.run_workload(config, {"a": {"app": Path("app")}}, [contender])
         self.record = {
             "name": "A", "safe": True, "clean_build_s": 2.5, "artifacts": {"app": {"mb": 1.25, "bytes": 1}},
-            "dev": {"incremental_ms": 300}, "runtime": runtime["a"], "notes": {"links": "plain"},
+            "dev": {"incremental_ms": 300}, "code_lines": 1234, "runtime": runtime["a"], "notes": {"links": "plain"},
         }  # fmt: skip
 
     def test_every_measurement_is_shown(self) -> None:
@@ -166,12 +167,16 @@ class Results(unittest.TestCase):
             }  # fmt: skip
         want |= {
             "Fewest GCs per run": "4 / 4 / 4", "Binary (rel)": "1.25 MB", "Clean build": "2.50 s",
-            "Dev 1-line inc": "300 ms",
+            "Dev 1-line inc": "300 ms", "Code lines": "1,234",
         }  # fmt: skip
         self.assertEqual(dict(zip(headers, rows[0], strict=True)), want)
 
     def test_every_measurement_is_compared(self) -> None:
         metrics = {m.label: m for m in graph_index.extract_metrics(self.record, WORKLOAD)}
+        lines = metrics["Code lines"]
+        self.assertEqual(lines.value, 1234)
+        self.assertEqual(snapshots.verdict(lines, lines), "same")
+        self.assertEqual(snapshots.verdict(replace(lines, value=1300), lines), "changed (not judged)")
         for label in ("100 MB, 1 CPU", "2 GB, 8 CPUs"):
             speed = metrics[label]
             self.assertEqual((speed.value, speed.samples, speed.higher_is_better), (100, [100, 200, 50], True))

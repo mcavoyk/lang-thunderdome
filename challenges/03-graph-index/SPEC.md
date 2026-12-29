@@ -264,6 +264,7 @@ Every run is a new process, with its CPUs set by affinity. The large graph is no
 - **Peak RSS** (`VmHWM`, `MB`) at `done`, so it includes loading. `RUBRIC.md` uses `ru_maxrss` for programs that run and exit. This challenge reads the live process instead, as for servers, to leave out the report.
 - **Garbage collections**, where there is a collector.
 - Binary size, clean build and one-line rebuild, as defined in `RUBRIC.md`.
+- **Code lines**: the lines of the program's source in this repository that are not blank and not only a comment. Code it uses from elsewhere in the repository counts; tests, build files, the standard library and external packages do not. `sources` in the manifest lists the files. It describes a contender, and is not a score.
 
 A run is rejected if its checksum differs from the manifest, if the number of timed walks is implausible, or if a garbage-collected contender finishes fewer than 3 collections. Without that last rule, a short run could end before the collector's cost appears.
 

@@ -257,7 +257,7 @@ def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[s
         headers += [f"{label} (min–max)", f"{label}: p50 / p99 / p99.9", f"{label}: CPU time", f"{label}: peak RSS"]
     if has_runtime:
         headers.append("Fewest GCs per run")
-    headers += ["Binary (rel)", "Clean build", "Dev 1-line inc"]
+    headers += ["Binary (rel)", "Clean build", "Dev 1-line inc", "Code lines"]
     aligns += ["---:"] * (len(headers) - len(aligns))
 
     rows: list[list[str]] = []
@@ -284,5 +284,6 @@ def render_markdown_columns(snapshot: dict[str, Any]) -> tuple[list[str], list[s
         row.append(f"{c['clean_build_s']:.2f} s" if c.get("clean_build_s") is not None else "—")
         dev = c.get("dev") or {}
         row.append(f"{dev['incremental_ms']:,} ms" if dev.get("incremental_ms") is not None else "—")
+        row.append(f"{c['code_lines']:,}" if c.get("code_lines") is not None else "—")
         rows.append(row)
     return headers, aligns, rows

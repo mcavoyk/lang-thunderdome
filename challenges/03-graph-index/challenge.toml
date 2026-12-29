@@ -10,6 +10,7 @@ footnotes = [
     "The two graphs hold about 100 MB and 2 GB of live data, as measured in Rust (LLVM). Both run the same mix and number of operations. Latency is the time of one walk.",
     "CPU time is user plus system time of the whole process during the measured part, so it includes garbage collection on other CPUs.",
     "Fewest GCs per run: the lowest number of full garbage collections the language started by itself within the measured part of a run, for each column group from left to right.",
+    "Code lines: the program's own source in this repository, without blank lines, comments, tests, build files, the standard library or external packages. Formatting styles differ between languages, so small differences mean little.",
 ]
 
 [workload]
@@ -49,12 +50,15 @@ test_cases = [
 # adds a branch no operation takes, so the compiler has to emit new code.
 # Blood reuses few of the standard library objects that `blood-std` builds, so its clean build still
 # includes most of its standard library work.
+# `sources` lists what "Code lines" counts, as Git path patterns relative to this folder. Add every
+# folder of this repository that the program uses, also outside the contender's own `dir`.
 
 [[contenders]]
 id = "go"
 name = "Go 1.27"
 language = "go"
 dir = "go"
+sources = ["go/*.go"]
 hash_map = "built-in map (Go 1.27.4)"
 version_cmd = "go version"
 safe = true
@@ -84,6 +88,7 @@ id = "rust-llvm"
 name = "Rust (LLVM)"
 language = "rust"
 dir = "rust"
+sources = ["rust/*.rs"]
 hash_map = "hashbrown 0.17.2"
 version_cmd = "rustc --version"
 safe = true
@@ -112,6 +117,7 @@ id = "blood"
 name = "Blood 0.0.25"
 language = "blood"
 dir = "blood"
+sources = ["blood/*.blood"]
 hash_map = "built-in std.Map (Blood 0.0.25)"
 version_cmd = "blood --version"
 safe = true
@@ -141,6 +147,7 @@ id = "rattle"
 name = "Rattle (unproved)"
 language = "rattle"
 dir = "rattle"
+sources = ["rattle/*.rs"]
 hash_map = "std HashMap (Rattle)"
 version_cmd = "echo rattle sha256:$(sha256sum $(command -v rattle) | cut -c1-12)"
 safe = false
