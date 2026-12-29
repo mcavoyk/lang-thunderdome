@@ -14,7 +14,6 @@ footnotes = [
 
 [workload]
 runs = 3
-cpu_counts = [1, 8]
 seed = 42
 ops_per_round = 65536
 warmup_rounds = 16
@@ -24,9 +23,10 @@ min_collections = 3
 timeout_s = 900
 # The checksum covers every walk and the final graph (SPEC.md section 8). After a change to the
 # operations, sizes or rounds, copy it from a run in which all contenders agree.
+# The large graph skips 1 CPU, which would take more time than all the other runs together.
 sizes = [
-    { id = "small", label = "100 MB", nodes = 131072, ttl = 256, checksum = "8ec0976cc9c340aa" },
-    { id = "large", label = "2 GB", nodes = 2621440, ttl = 5120, checksum = "871c33bfcafb9472" },
+    { id = "small", label = "100 MB", nodes = 131072, ttl = 256, cpu_counts = [1, 8], checksum = "8ec0976cc9c340aa" },
+    { id = "large", label = "2 GB", nodes = 2621440, ttl = 5120, cpu_counts = [8], checksum = "871c33bfcafb9472" },
 ]
 
 # `test` compares these with generator/reference.py. Arguments as in SPEC.md section 1.

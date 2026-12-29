@@ -19,10 +19,10 @@ sys.path.insert(0, str(CHALLENGE / "generator"))
 
 import reference  # noqa: E402
 
-SIZE = {"id": "small", "label": "100 MB", "nodes": 64, "ttl": 4, "checksum": "00ff"}
+SIZE = {"id": "small", "label": "100 MB", "nodes": 64, "ttl": 4, "cpu_counts": [1, 8], "checksum": "00ff"}
 WORKLOAD = {
-    "seed": 1, "ops_per_round": 50, "warmup_rounds": 2, "rounds": 4, "cpu_counts": [1, 8],
-    "sizes": [SIZE, {**SIZE, "id": "large", "label": "2 GB"}],
+    "seed": 1, "ops_per_round": 50, "warmup_rounds": 2, "rounds": 4,
+    "sizes": [SIZE, {**SIZE, "id": "large", "label": "2 GB", "cpu_counts": [8]}],
 }  # fmt: skip
 REPORT = "checksum 00ff\nnodes 3\ncollections 4\nlatency 100 90\nlatency 2000 9\nlatency 5120 1\n"
 
@@ -140,7 +140,7 @@ class TestContender(unittest.TestCase):
 
 class Results(unittest.TestCase):
     def setUp(self) -> None:
-        walls = iter([2.0, 1.0, 4.0] * 4)
+        walls = iter([2.0, 1.0, 4.0] * 3)
 
         def run_once(command: list[str], cpus: int, timeout_s: float) -> tuple[dict[str, float], str]:
             self.assertEqual(command[1:], ["1", "64", "4", "50", "2", "4"])
@@ -159,13 +159,13 @@ class Results(unittest.TestCase):
         headers, aligns, rows = graph_index.render_markdown_columns({"workload": WORKLOAD, "contenders": [self.record]})
         self.assertEqual(len(headers), len(aligns))
         want = {"Target": "**A**", "Links": "plain", "Safe": "yes"}
-        for label in ("100 MB, 1 CPU", "100 MB, 8 CPUs", "2 GB, 1 CPU", "2 GB, 8 CPUs"):
+        for label in ("100 MB, 1 CPU", "100 MB, 8 CPUs", "2 GB, 8 CPUs"):
             want |= {
                 f"{label} (min–max)": "100 ops/s (50–200)", f"{label}: p50 / p99 / p99.9": "0.10 / 2.00 / 5.12 µs",
                 f"{label}: CPU time": "2.50 s", f"{label}: peak RSS": "7.00 MB",
             }  # fmt: skip
         want |= {
-            "Fewest GCs per run": "4 / 4 / 4 / 4", "Binary (rel)": "1.25 MB", "Clean build": "2.50 s",
+            "Fewest GCs per run": "4 / 4 / 4", "Binary (rel)": "1.25 MB", "Clean build": "2.50 s",
             "Dev 1-line inc": "300 ms",
         }  # fmt: skip
         self.assertEqual(dict(zip(headers, rows[0], strict=True)), want)

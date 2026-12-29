@@ -46,7 +46,7 @@ def combinations(workload: dict[str, Any]) -> list[tuple[str, str, dict[str, Any
     return [
         (f"{size['id']}-{cpus}", f"{size['label']}, {cpus} CPU{'s' if cpus > 1 else ''}", size, cpus)
         for size in workload["sizes"]
-        for cpus in workload["cpu_counts"]
+        for cpus in size["cpu_counts"]
     ]
 
 
@@ -56,7 +56,7 @@ def arguments(workload: dict[str, Any], size: dict[str, Any]) -> list[str]:
 
 
 def check_inputs(challenge_cfg: dict[str, Any], _cdir: Path) -> None:
-    needed = max(challenge_cfg["workload"]["cpu_counts"])
+    needed = max(cpus for *_, cpus in combinations(challenge_cfg["workload"]))
     if len(allowed_cpus()) < needed:
         raise SystemExit(f"This benchmark needs {needed} CPUs, but only {len(allowed_cpus())} are allowed.")
 

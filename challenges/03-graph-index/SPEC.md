@@ -252,10 +252,11 @@ evicted 1
 | Operations per round | 65,536 | 65,536 |
 | Warm-up rounds | 16 | 16 |
 | Measured rounds | 640 | 640 |
+| Logical CPUs | 1 and 8 | 8 |
 
 `ttl` grows with `nodes`, so nodes expire at the same rate in both. The live data includes what the allocator adds to each block.
 
-Each size runs on 1 and on 8 logical CPUs, set with CPU affinity, in a new process each time. The harness reports the **median of 3 runs**:
+Every run is a new process, with its CPUs set by affinity. The large graph is not measured on 1 CPU, because that would take more time than all the other runs together. The CPU time on 8 CPUs still includes the work a collector does on idle CPUs. The harness reports the **median of 3 runs**:
 
 - `ops/s`: operations in the measured part, divided by the time between the harness's answer to `ready` and the program's `done`.
 - `p50_us`, `p99_us`, `p999_us`: from the latency lines, by nearest rank. The value is the start of the bucket.
@@ -266,4 +267,4 @@ Each size runs on 1 and on 8 logical CPUs, set with CPU affinity, in a new proce
 
 A run is rejected if its checksum differs from the manifest, if the number of timed walks is implausible, or if a garbage-collected contender finishes fewer than 3 collections. Without that last rule, a short run could end before the collector's cost appears.
 
-**Read it like this:** the small graph shows the cost of the pointers, locks and allocator. How much slower a contender gets from the small graph to the large one shows cache misses, which everyone has, plus the cost of a larger heap. Reference counts and locks are not garbage collection, so compare `notes.link_cost` before drawing conclusions about it.
+**Read it like this:** the small graph shows the cost of the pointers, locks and allocator. How much slower a contender gets from the small graph to the large one, both on 8 CPUs, shows cache misses, which everyone has, plus the cost of a larger heap. Reference counts and locks are not garbage collection, so compare `notes.link_cost` before drawing conclusions about it.
