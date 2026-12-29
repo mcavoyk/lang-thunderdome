@@ -1,0 +1,131 @@
+/// The arithmetic of SPEC.md sections 4, 7 and 8. No I/O and no allocation.
+namespace app.core
+
+pub const PARTITIONS: u64 = 64
+pub const MAX_EDGES: u64 = 16
+
+/// Scrambles 64 bits (the output step of SplitMix64).
+@inline @overflow(wrap)
+pub fn mix(x: u64) -> u64 {
+    let a = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9
+    let b = (a ^ (a >> 27)) * 0x94D049BB133111EB
+    b ^ (b >> 31)
+}
+
+/// SplitMix64.
+@derive(Copy, Eq, Show)
+pub struct Rng { pub state: u64 }
+
+@inline @overflow(wrap)
+pub fn Rng.next(mut r: Rng) -> u64 {
+    r.state += 0x9E3779B97F4A7C15
+    mix(r.state)
+}
+
+/// A number in `0..n`. `n` must be below 2^32.
+@inline
+pub fn Rng.below(mut r: Rng, n: u64) -> u64 { ((r.next() >> 32) * n) >> 32 }
+
+/// A number in `0..n`, low ones far more often. `n` must be below 2^32.
+@inline
+pub fn Rng.skewed(mut r: Rng, n: u64) -> u64 {
+    let x = r.next() >> 32
+    let cubed = (((x * x) >> 32) * x) >> 32
+    (cubed * n) >> 32
+}
+
+/// Changes the stream by the weight of an edge a walk follows.
+@inline
+pub fn Rng.steer(mut r: Rng, weight: u32) { r.state = r.state ^ weight.to_u64() }
+
+@derive(Copy, Eq, Show)
+pub enum Action {
+    Walk { steps: u64 }
+    Put { ttl: u64 }
+    Delete
+    Link { to: u64, weight: u32 }
+    Unlink
+}
+
+/// One operation. `rng` is the rest of its random stream.
+@derive(Copy, Eq, Show)
+pub struct Op { pub id: u64, pub action: Action, pub rng: Rng }
+
+/// Identifies the operation at `index` in a round.
+@inline
+pub fn version(round: u32, index: u32) -> u64 { round.to_u64() << 32 | index.to_u64() }
+
+/// The operation at `index` in round 0.
+pub fn load_op(seed: u64, ttl: u64, index: u32) -> Op {
+    let rng = Rng { state: mix(seed ^ mix(index.to_u64())) }
+    let lifetime = 1 + rng.below(ttl)
+    Op { id: index.to_u64(), action: .Put { ttl: lifetime }, rng }
+}
+
+/// The operation at `index` in any later round.
+pub fn round_op(seed: u64, ids: u64, ttl: u64, round: u32, index: u32) -> Op {
+    // GRAPH_EDIT_MARKER
+    let rng = Rng { state: mix(seed ^ mix(version(round, index))) }
+    let kind = rng.below(100)
+    let id = if kind < 50 || kind >= 71 { rng.skewed(ids) } else { rng.below(ids) }
+    let action: Action = if kind < 50 {
+        .Walk { steps: 8 + rng.below(9) }
+    } else if kind < 70 {
+        .Put { ttl: 1 + rng.below(ttl) }
+    } else if kind < 71 {
+        .Delete
+    } else if kind < 95 {
+        let to = rng.below(ids)
+        .Link { to, weight: rng.below(1000).to_u32() }
+    } else {
+        .Unlink
+    }
+    Op { id, action, rng }
+}
+
+/// Takes the size of a put's payload from its stream.
+pub fn payload_size(mut rng: Rng) -> u64 { 64 + rng.below(449) }
+
+/// Takes the payload itself, one word per 8 bytes or part of them.
+pub fn fill_payload(mut rng: Rng, mut payload: [u8]) {
+    let whole = payload.len() / 8 * 8
+    for i in 0..payload.len() / 8 { std.bytes.store_u64_le_slice(mut payload, i * 8, rng.next()) }
+    if whole < payload.len() {
+        let word = rng.next()
+        for i in whole..payload.len() { payload[i] = (word >> (8 * (i - whole))).to_u8() }
+    }
+}
+
+/// Adds a word to a digest.
+@inline
+pub fn fold(h: u64, word: u64) -> u64 { mix(h ^ word) }
+
+/// Adds the length, then the bytes as little-endian words padded with zeros.
+pub fn fold_bytes(start: u64, data: [u8]) -> u64 {
+    let h = fold(start, data.len())
+    let whole = data.len() / 8 * 8
+    for i in 0..data.len() / 8 { h = fold(h, std.bytes.load_u64_le(data, i * 8)) }
+    if whole < data.len() {
+        let word: u64 = 0
+        for i in whole..data.len() { word = word | data[i].to_u64() << (8 * (i - whole)) }
+        h = fold(h, word)
+    }
+    h
+}
+
+/// The number of latency buckets that cover every 64-bit duration.
+pub const BUCKETS: u64 = 59 * 64
+
+/// The latency bucket of a duration: exact below 128 ns, then 64 per power of two.
+pub fn bucket(ns: u64) -> u64 {
+    let bits = 64 - ns.leading_zeros()
+    let shift = if bits > 7 { bits - 7 } else { 0 }
+    shift * 64 + (ns >> shift)
+}
+
+/// The shortest duration in a bucket.
+pub fn bucket_start(bucket: u64) -> u64 {
+    if bucket < 128 { return bucket }
+    let shift = bucket / 64 - 1
+    (bucket - shift * 64) << shift
+}

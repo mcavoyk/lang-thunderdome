@@ -103,3 +103,60 @@ build_cmd = "RUSTFLAGS='-C linker=clang -C link-arg=-fuse-ld=mold' cargo build -
 edit_file = "graph-core/src/lib.rs"
 edit_marker = "// GRAPH_EDIT_MARKER"
 edit_replacement = "if ids == 1_000_000_000_000 + {nonce} { return load_op(seed, 1, index); } // GRAPH_EDIT_MARKER"
+
+
+[[contenders]]
+id = "blood"
+name = "Blood 0.0.25"
+language = "blood"
+dir = "blood"
+hash_map = "built-in std.Map (Blood 0.0.25)"
+version_cmd = "blood --version"
+safe = true
+targets = ["linux-x64"]
+test_cmd = "blood check && blood test"
+
+[contenders.notes]
+links = "`Shared` + two `Mutex`es per node"
+link_cost = "Links are `Shared` pointers, so making, dropping or following one updates an atomic reference count. Changing a shared node needs a lock, and Blood's only lock lets in one task at a time, so walks that meet at a node wait for each other. Each node has one lock for its outgoing edges, which walks take at every node, and one for the rest. `std.Map` cannot hold values that must be released, so it gives a position in a list of `Shared` pointers kept beside it."
+
+[contenders.release]
+clean_cmd = "rm -rf bin /tmp/thunderdome-03-blood-db /tmp/thunderdome-03-blood-objs /tmp/thunderdome-03-blood-std-db && cd ../blood-std && mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-03-blood-objs blood --db /tmp/thunderdome-03-blood-std-db build app.main.main -o bin/std"
+build_cmd = "mkdir -p bin && BLOOD_OBJ_CACHE=/tmp/thunderdome-03-blood-objs blood --db /tmp/thunderdome-03-blood-db build app.main.main -o bin/graph-index"
+artifacts = { app = "bin/graph-index" }
+
+[contenders.dev]
+warmup_cmd = "mkdir -p bin && blood check && blood build --dev app.main.main -o bin/graph-index-dev"
+check_cmd = "blood check"
+build_cmd = "blood build --dev app.main.main -o bin/graph-index-dev"
+edit_file = "core.blood"
+edit_marker = "// GRAPH_EDIT_MARKER"
+edit_replacement = "if ids == 1000000000000 + {nonce} { return load_op(seed, 1, index) } // GRAPH_EDIT_MARKER"
+
+
+[[contenders]]
+id = "rattle"
+name = "Rattle (unproved)"
+language = "rattle"
+dir = "rattle"
+hash_map = "std HashMap (Rattle)"
+version_cmd = "echo rattle sha256:$(sha256sum $(command -v rattle) | cut -c1-12)"
+safe = false
+targets = ["linux-x64"]
+test_cmd = "make -s -j$(nproc) lib && make -s -j$(nproc) tests"
+
+[contenders.notes]
+links = "`Arc` + `RwLock` per node"
+link_cost = "The same source as Rust (LLVM), so the same `Arc` pointers and `RwLock`s, but with Rattle's own versions of them and its own memory allocator."
+
+[contenders.release]
+clean_cmd = "make -s -j$(nproc) lib && rm -rf bin-release && mkdir bin-release"
+build_cmd = "mkdir -p bin-release && ./build.sh -O3 --output bin-release/graph-index && strip bin-release/graph-index"
+artifacts = { app = "bin-release/graph-index" }
+
+[contenders.dev]
+warmup_cmd = "make -s -j$(nproc) lib && mkdir -p bin-dev && ./build.sh --output bin-dev/graph-index"
+build_cmd = "./build.sh --output bin-dev/graph-index"
+edit_file = "graph-core/src/lib.rs"
+edit_marker = "// GRAPH_EDIT_MARKER"
+edit_replacement = "if ids == 1_000_000_000_000 + {nonce} { return load_op(seed, 1, index); } // GRAPH_EDIT_MARKER"

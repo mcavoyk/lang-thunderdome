@@ -1,0 +1,58 @@
+/// Builds the standard library code graph-index uses, before its clean build is timed. This program
+/// is never run and must not contain any of the challenge's code. The package is also called `app`
+/// because Blood reuses more objects when the names match.
+namespace app.main
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, std.tasks.PoolTasks } {
+        let args = std.os.args_bytes()
+        if args.len() == 0 { return 2 }
+        try {
+            let line = std.bytes.Bytes.with_capacity(64)
+            let _ = std.sys.Stdio.read_in(mut line)?
+            std.sys.Stdio.write_out(numbers(args.len()))?
+            0
+        } catch {
+            std.sys.IoError { kind, .. } => {
+                std.sys.Stdio.eprintln("$kind")
+                1
+            }
+        }
+    }
+}
+
+fn numbers(n: u64) -> std.bytes.Bytes needs { std.tasks.Tasks } {
+    let start = std.perf.now_ns()
+    let next = std.sync.Atomic.new(0u64)
+    let width = std.tasks.Tasks.width()
+    let locks: Vec<Mutex<Vec<u64>>> = Vec.new_linear()
+    for _ in 0..n { locks.push_linear(Mutex.new(Vec.filled(n, 0u64))) }
+    let results = std.tasks.for_n_bounded(n, width) { i =>
+        locks[i].with { mut v =>
+            v.push(next.fetch_add(1, .Relaxed))
+            v.len()
+        }
+    }
+    let ids: Map<u64, ()> = Map.with_capacity(n)
+    for r in results { let _ = ids.ensure(r, ()) }
+    let _ = ids.remove(n)
+    let order: Vec<(u64, u64)> = Vec.with_capacity(n)
+    if ids.index_of_opt(n) is .Some(at) { order.push((at, n)) }
+    order.sort_unstable_by { (a: (u64, u64), b: (u64, u64)) -> std.Ordering => a.0.cmp(b.0) }
+
+    let shared = Shared.new(Mutex.new(n))
+    let other = shared.share()
+    let held = other.with { m => m.with { mut v => std.mem.replace(mut v, 0) } }
+    Shared.release_with(move other) { move m => let _ = Mutex.into_inner(move m) }
+    Shared.release_with(move shared) { move m => let _ = Mutex.into_inner(move m) }
+    let taken = std.sync.Atomic.new(false)
+    taken.store(next.swap(held, .Relaxed) > 0, .Relaxed)
+    if taken.load(.Relaxed) { order.push((n, held)) }
+    locks.drain_with { move m => let _ = Mutex.into_inner(move m) }
+
+    let out = std.bytes.Bytes.with_capacity(64)
+    for (a, b) in order { out.push_str("$a $b\n") }
+    out.push_hex(std.perf.now_ns() - start, 16, .Lower)
+    out.push_byte('\n')
+    out
+}

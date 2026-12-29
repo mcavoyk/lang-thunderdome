@@ -1,0 +1,38 @@
+/// Expected values come from generator/reference.py.
+namespace app.core
+
+test "random numbers" {
+    assert mix(1) == 0x5692161d100b05e5
+    let rng = Rng { state: 42 }
+    for want in [0xbdd732262feb6e95u64, 0x28efe333b266f103, 0x47526757130f9f52] { assert rng.next() == want }
+    let below = Rng { state: 42 }
+    for want in [741u64, 159, 278, 344, 38] { assert below.below(1000) == want }
+    let skewed = Rng { state: 42 }
+    for want in [407u64, 4, 21, 40, 0] { assert skewed.skewed(1000) == want }
+}
+
+test "operations" {
+    assert load_op(42, 320, 5) == Op { id: 5, action: .Put { ttl: 62 }, rng: Rng { state: 0x3dddfb5d2da7ef6e } }
+    let cases: Vec<(u32, Op)> = [
+        (0, Op { id: 872, action: .Walk { steps: 12 }, rng: Rng { state: 0xb69affe222b48d52 } })
+        (5, Op { id: 112, action: .Link { to: 1444, weight: 524 }, rng: Rng { state: 0x1039778fa09bfd02 } })
+        (6, Op { id: 795, action: .Put { ttl: 304 }, rng: Rng { state: 0xde2ad3a3c79e77ed } })
+        (13, Op { id: 1, action: .Unlink, rng: Rng { state: 0xe6e19edb6bcdff6b } })
+        (19, Op { id: 623, action: .Delete, rng: Rng { state: 0x38013bcb39a87f27 } })
+    ]
+    for (index, want) in cases { assert round_op(42, 2000, 320, 1, index) == want }
+}
+
+test "fold_bytes pads the last word" {
+    let data: Vec<u8> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    assert fold_bytes(0, data) == 0xaabfd5801bd7af9b
+}
+
+test "latency buckets" {
+    let cases: Vec<(u64, u64)> = [
+        (0, 0), (127, 127), (128, 128), (129, 128), (130, 130), (255, 254), (256, 256), (259, 256)
+        (1000000, 999424)
+    ]
+    for (ns, start) in cases { assert bucket_start(bucket(ns)) == start }
+    assert bucket(18446744073709551615) == BUCKETS - 1
+}
